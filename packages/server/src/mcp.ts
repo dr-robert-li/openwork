@@ -6,6 +6,7 @@ import type { McpItem } from "./types.js";
 import { readJsoncFile, updateJsoncTopLevel } from "./jsonc.js";
 import { opencodeConfigPath } from "./workspace-files.js";
 import { validateMcpConfig, validateMcpName } from "./validators.js";
+import type { SecretsService } from "./vault.js";
 
 function globalOpenCodeConfigPath(): string {
   const base = join(homedir(), ".config", "opencode");
@@ -93,4 +94,50 @@ export async function removeMcp(workspaceRoot: string, name: string): Promise<bo
   delete mcpMap[name];
   await updateJsoncTopLevel(opencodeConfigPath(workspaceRoot), { mcp: mcpMap });
   return true;
+}
+
+/**
+ * Returns MCP items with $SECRET: environment variable references resolved to their
+ * plaintext values. This is called before MCP server config is forwarded for spawning.
+ *
+ * CRITICAL: The resolved items contain plaintext secret values and MUST NEVER be logged.
+ * Only log that resolution occurred, never the resolved values themselves.
+ */
+export async function listMcpResolved(
+  workspaceRoot: string,
+  workspaceId: string,
+  secrets: SecretsService,
+): Promise<McpItem[]> {
+  const { resolveSecretRefs } = await import("./vault.js");
+  const items = await listMcp(workspaceRoot);
+  const resolved: McpItem[] = [];
+
+  for (const item of items) {
+    let resolvedCount = 0;
+    const resolvedConfig = await resolveSecretRefs(
+      item.config,
+      workspaceId,
+      secrets,
+    );
+
+    // Count how many env vars were resolved (for logging only — never log values).
+    const rawEnv = item.config.env;
+    const resolvedEnv = resolvedConfig.env;
+    if (rawEnv && typeof rawEnv === "object" && resolvedEnv && typeof resolvedEnv === "object") {
+      for (const [k, v] of Object.entries(rawEnv as Record<string, string>)) {
+        const resolvedVal = (resolvedEnv as Record<string, string>)[k];
+        if (typeof v === "string" && v.includes("$SECRET:") && resolvedVal !== v) {
+          resolvedCount++;
+        }
+      }
+    }
+
+    if (resolvedCount > 0) {
+      console.log(`[vault] Resolved ${resolvedCount} secret reference(s) for MCP server "${item.name}"`);
+    }
+
+    resolved.push({ ...item, config: resolvedConfig });
+  }
+
+  return resolved;
 }

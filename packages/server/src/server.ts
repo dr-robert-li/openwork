@@ -22,6 +22,8 @@ import { sanitizeCommandName, validateMcpName } from "./validators.js";
 import { TokenService } from "./tokens.js";
 import { TOY_UI_CSS, TOY_UI_FAVICON_SVG, TOY_UI_HTML, TOY_UI_JS, cssResponse, htmlResponse, jsResponse, svgResponse } from "./toy-ui.js";
 import { FileSessionStore } from "./file-sessions.js";
+import { SecretsService, createVaultAdapter, resolveSecretRefs } from "./vault.js";
+import { recordVaultAudit } from "./vault-audit.js";
 import pkg from "../package.json" with { type: "json" };
 
 const SERVER_VERSION = pkg.version;
@@ -3725,6 +3727,250 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
       throw new ApiError(404, "approval_not_found", "Approval request not found");
     }
     return jsonResponse({ ok: true, allowed: result.allowed });
+  });
+
+  // ============================================================
+  // Vault endpoints
+  // ============================================================
+
+  // Cache SecretsService instances per workspace ID to avoid repeated file reads.
+  const secretsServiceCache = new Map<string, SecretsService>();
+
+  async function getSecretsService(workspaceId: string): Promise<SecretsService> {
+    const cached = secretsServiceCache.get(workspaceId);
+    if (cached) return cached;
+    const adapter = await createVaultAdapter();
+    const service = new SecretsService(workspaceId, adapter);
+    secretsServiceCache.set(workspaceId, service);
+    return service;
+  }
+
+  // GET /workspace/:id/vault — list secrets (metadata only, collaborator+)
+  addRoute(routes, "GET", "/workspace/:id/vault", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const service = await getSecretsService(workspace.id);
+    const items = await service.list();
+    return jsonResponse({ items });
+  });
+
+  // GET /workspace/:id/vault/audit — vault audit log (owner only)
+  addRoute(routes, "GET", "/workspace/:id/vault/audit", "client", async (ctx) => {
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const limitParam = ctx.url.searchParams.get("limit");
+    const parsed = limitParam ? Number(limitParam) : NaN;
+    const limit = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 200) : 100;
+    const offsetParam = ctx.url.searchParams.get("offset");
+    const parsedOffset = offsetParam ? Number(offsetParam) : NaN;
+    const offset = Number.isFinite(parsedOffset) && parsedOffset >= 0 ? Math.floor(parsedOffset) : 0;
+    const secretIdFilter = ctx.url.searchParams.get("secretId")?.trim() || null;
+
+    // Read a larger batch to support filtering, then apply pagination.
+    const rawEntries = await readAuditEntries(workspace.path, workspace.id, limit * 10 + offset);
+    const vaultEntries = rawEntries.filter((e) => e.action.startsWith("vault."));
+    const filtered = secretIdFilter
+      ? vaultEntries.filter((e) => e.target === `secret:${secretIdFilter}`)
+      : vaultEntries;
+    const paged = filtered.slice(offset, offset + limit);
+    return jsonResponse({ items: paged, total: filtered.length });
+  });
+
+  // POST /workspace/:id/vault/test — connection test (collaborator+)
+  addRoute(routes, "POST", "/workspace/:id/vault/test", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+    const mcpServerName = typeof body.mcpServerName === "string" ? body.mcpServerName.trim() : "";
+    if (!mcpServerName) {
+      throw new ApiError(400, "invalid_payload", "mcpServerName is required");
+    }
+
+    // Resolve $SECRET references in any provided env overrides.
+    const envOverrides = body.env && typeof body.env === "object" && !Array.isArray(body.env)
+      ? (body.env as Record<string, string>)
+      : {};
+
+    try {
+      const service = await getSecretsService(workspace.id);
+      const resolvedEnv = await resolveSecretRefs(envOverrides as Record<string, unknown>, workspace.id, service);
+      // Basic connection test: confirm the MCP server entry exists in the config.
+      const { listMcp: listMcpFn } = await import("./mcp.js");
+      const mcpServers = await listMcpFn(workspace.path);
+      const serverEntry = mcpServers.find((s) => s.name === mcpServerName);
+      if (!serverEntry) {
+        return jsonResponse({ ok: false, error: `MCP server "${mcpServerName}" not found in config` });
+      }
+      void resolvedEnv; // resolved env is available if needed for deeper test
+      return jsonResponse({ ok: true });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return jsonResponse({ ok: false, error: message });
+    }
+  });
+
+  // POST /workspace/:id/vault — create secret (owner only)
+  addRoute(routes, "POST", "/workspace/:id/vault", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+
+    const keyName = typeof body.keyName === "string" ? body.keyName.trim() : "";
+    const value = typeof body.value === "string" ? body.value : "";
+    const mcpServerName = typeof body.mcpServerName === "string" ? body.mcpServerName.trim() : "";
+
+    if (!keyName) throw new ApiError(400, "invalid_payload", "keyName is required");
+    if (!value) throw new ApiError(400, "invalid_payload", "value is required");
+    if (!mcpServerName) throw new ApiError(400, "invalid_payload", "mcpServerName is required");
+
+    const secretType = typeof body.secretType === "string" ? body.secretType.trim() : undefined;
+    const description = typeof body.description === "string" ? body.description.trim() : undefined;
+    const expiresAt = typeof body.expiresAt === "number" ? body.expiresAt : undefined;
+
+    const actor = ctx.actor ?? { type: "remote" as const };
+    const service = await getSecretsService(workspace.id);
+    const meta = await service.create(actor, {
+      keyName,
+      mcpServerName,
+      value,
+      ...(secretType ? { secretType: secretType as "api_key" | "oauth_token" | "password" | "certificate" } : {}),
+      ...(description ? { description } : {}),
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
+      createdBy: actor.tokenHash,
+    });
+
+    // $SECRET auto-wiring: add env var reference to MCP server config entry.
+    try {
+      const { listMcp: listMcpFn, addMcp: addMcpFn } = await import("./mcp.js");
+      const { readJsoncFile: readJsoncFileFn, updateJsoncTopLevel: updateJsoncTopLevelFn } = await import("./jsonc.js");
+      const { opencodeConfigPath: ocp } = await import("./workspace-files.js");
+      const mcpServers = await listMcpFn(workspace.path);
+      const serverEntry = mcpServers.find((s) => s.name === mcpServerName);
+      if (serverEntry) {
+        const { data: currentConfig } = await readJsoncFileFn(ocp(workspace.path), {} as Record<string, unknown>);
+        const mcpMap = (currentConfig.mcp && typeof currentConfig.mcp === "object" && !Array.isArray(currentConfig.mcp)
+          ? currentConfig.mcp
+          : {}) as Record<string, Record<string, unknown>>;
+        const entry = mcpMap[mcpServerName];
+        if (entry) {
+          const envMap = (entry.env && typeof entry.env === "object" && !Array.isArray(entry.env)
+            ? entry.env
+            : {}) as Record<string, string>;
+          envMap[keyName] = `$SECRET:${mcpServerName}/${keyName}`;
+          entry.env = envMap;
+          mcpMap[mcpServerName] = entry;
+          await updateJsoncTopLevelFn(ocp(workspace.path), { mcp: mcpMap });
+        }
+      }
+    } catch {
+      // Auto-wiring is best-effort; never fail the create on config write errors.
+    }
+
+    return jsonResponse(meta, 201);
+  });
+
+  // PATCH /workspace/:id/vault/:secretId — update secret value/metadata
+  addRoute(routes, "PATCH", "/workspace/:id/vault/:secretId", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const secretId = ctx.params.secretId;
+    const body = await readJsonBody(ctx.request);
+    const actor = ctx.actor ?? { type: "remote" as const };
+    const service = await getSecretsService(workspace.id);
+
+    // Collaborators can only update secrets they created; owners can update any.
+    const secrets = await service.list();
+    const target = secrets.find((s) => s.id === secretId);
+    if (!target) {
+      throw new ApiError(404, "secret_not_found", "Secret not found");
+    }
+
+    if (scopeRank(actor.scope ?? "viewer") < scopeRank("owner")) {
+      // Collaborator scope: check ownership
+      if (target.createdBy !== actor.tokenHash) {
+        throw new ApiError(403, "forbidden", "Collaborators can only update their own secrets");
+      }
+    }
+
+    const newValue = typeof body.value === "string" ? body.value : undefined;
+    if (!newValue) {
+      throw new ApiError(400, "invalid_payload", "value is required");
+    }
+
+    const meta = await service.update(secretId, workspace.id, actor, newValue);
+    return jsonResponse(meta);
+  });
+
+  // DELETE /workspace/:id/vault/:secretId — delete secret (owner only)
+  addRoute(routes, "DELETE", "/workspace/:id/vault/:secretId", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const secretId = ctx.params.secretId;
+    const actor = ctx.actor ?? { type: "remote" as const };
+    const service = await getSecretsService(workspace.id);
+    const deleted = await service.delete(secretId, workspace.id, actor);
+    if (!deleted) {
+      throw new ApiError(404, "secret_not_found", "Secret not found");
+    }
+    return new Response(null, { status: 204 });
+  });
+
+  // GET /workspace/:id/vault/:secretId/reveal — reveal plaintext (collaborator+, own secrets only for collaborator)
+  addRoute(routes, "GET", "/workspace/:id/vault/:secretId/reveal", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const secretId = ctx.params.secretId;
+    const actor = ctx.actor ?? { type: "remote" as const };
+    const service = await getSecretsService(workspace.id);
+
+    // Collaborators can only reveal their own secrets.
+    if (scopeRank(actor.scope ?? "viewer") < scopeRank("owner")) {
+      const secrets = await service.list();
+      const target = secrets.find((s) => s.id === secretId);
+      if (!target) {
+        throw new ApiError(404, "secret_not_found", "Secret not found");
+      }
+      if (target.createdBy !== actor.tokenHash) {
+        throw new ApiError(403, "forbidden", "Collaborators can only reveal their own secrets");
+      }
+    }
+
+    const plaintext = await service.reveal(secretId, workspace.id);
+
+    // Audit the reveal action.
+    await recordVaultAudit(
+      workspace.path,
+      workspace.id,
+      actor,
+      "vault.reveal",
+      secretId,
+      `Revealed secret (id: ${secretId})`,
+    );
+
+    return jsonResponse({ value: plaintext });
+  });
+
+  // POST /workspace/:id/vault/:secretId/rotate — start rotation (owner only)
+  addRoute(routes, "POST", "/workspace/:id/vault/:secretId/rotate", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const secretId = ctx.params.secretId;
+    const body = await readJsonBody(ctx.request);
+    const actor = ctx.actor ?? { type: "remote" as const };
+
+    const newValue = typeof body.newValue === "string" ? body.newValue.trim() : "";
+    if (!newValue) {
+      throw new ApiError(400, "invalid_payload", "newValue is required");
+    }
+    const overlapMinutes = typeof body.overlapMinutes === "number" ? body.overlapMinutes : 60;
+
+    const service = await getSecretsService(workspace.id);
+    const meta = await service.startRotation(secretId, workspace.id, actor, newValue, overlapMinutes);
+    return jsonResponse(meta);
   });
 
   return routes;
