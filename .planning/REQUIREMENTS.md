@@ -9,18 +9,18 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Secrets Vault
 
-- [ ] **VAULT-01**: User can add a secret (key/value pair) scoped to a specific MCP server via GUI
-- [ ] **VAULT-02**: User can edit and delete existing secrets via GUI
-- [ ] **VAULT-03**: All secrets are encrypted at rest using AES-256-GCM with master key separation (OS keychain or Cloud KMS)
+- [x] **VAULT-01**: User can add a secret (key/value pair) scoped to a specific MCP server via GUI
+- [x] **VAULT-02**: User can edit and delete existing secrets via GUI
+- [x] **VAULT-03**: All secrets are encrypted at rest using AES-256-GCM with master key separation (OS keychain or Cloud KMS)
 - [ ] **VAULT-04**: Secret values are masked by default in all UI surfaces (show-on-click reveal)
 - [ ] **VAULT-05**: User can test connection to an MCP server after entering or rotating credentials
-- [ ] **VAULT-06**: All vault operations (create, read, update, delete, rotate) are recorded in an append-only audit log
+- [x] **VAULT-06**: All vault operations (create, read, update, delete, rotate) are recorded in an append-only audit log
 - [ ] **VAULT-07**: Secrets respect existing role-based scopes (owner can CRUD, collaborator can read/use, viewer cannot access)
-- [ ] **VAULT-08**: Pluggable secrets backend interface with encrypted local storage as default adapter
-- [ ] **VAULT-09**: GCP Secret Manager adapter for production/cloud deployments
-- [ ] **VAULT-10**: Key rotation with dual-credential window (old credential remains valid during configurable overlap period)
-- [ ] **VAULT-11**: Secrets are injected as environment variables at MCP server spawn time — agents never see raw credential values
-- [ ] **VAULT-12**: Per-tenant secret namespace isolation enforced at storage and query layer
+- [x] **VAULT-08**: Pluggable secrets backend interface with encrypted local storage as default adapter
+- [x] **VAULT-09**: GCP Secret Manager adapter for production/cloud deployments
+- [x] **VAULT-10**: Key rotation with dual-credential window (old credential remains valid during configurable overlap period)
+- [x] **VAULT-11**: Secrets are injected as environment variables at MCP server spawn time — agents never see raw credential values
+- [x] **VAULT-12**: Per-tenant secret namespace isolation enforced at storage and query layer
 
 ### MCP Discovery & Registry
 
@@ -60,8 +60,8 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **PLAT-01**: New dedicated pages for Secrets Vault, MCP Discovery, API Explorer, and Knowledge Base with their own nav entries
 - [ ] **PLAT-02**: All new pages follow existing SolidJS/Tailwind/Lucide design patterns
 - [ ] **PLAT-03**: New features work in both Desktop (Tauri) and Web deployment modes
-- [ ] **PLAT-04**: opencode.json schema versioned with migration functions for backwards compatibility
-- [ ] **PLAT-05**: Per-tenant isolation namespacing baked into data models from day one
+- [x] **PLAT-04**: opencode.json schema versioned with migration functions for backwards compatibility
+- [x] **PLAT-05**: Per-tenant isolation namespacing baked into data models from day one
 
 ## v2 Requirements
 
@@ -102,18 +102,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| VAULT-01 | Phase 1 | Pending |
-| VAULT-02 | Phase 1 | Pending |
-| VAULT-03 | Phase 1 | Pending |
+| VAULT-01 | Phase 1 | Complete |
+| VAULT-02 | Phase 1 | Complete |
+| VAULT-03 | Phase 1 | Complete |
 | VAULT-04 | Phase 1 | Pending |
 | VAULT-05 | Phase 1 | Pending |
-| VAULT-06 | Phase 1 | Pending |
+| VAULT-06 | Phase 1 | Complete |
 | VAULT-07 | Phase 1 | Pending |
-| VAULT-08 | Phase 1 | Pending |
-| VAULT-09 | Phase 1 | Pending |
-| VAULT-10 | Phase 1 | Pending |
-| VAULT-11 | Phase 1 | Pending |
-| VAULT-12 | Phase 1 | Pending |
+| VAULT-08 | Phase 1 | Complete |
+| VAULT-09 | Phase 1 | Complete |
+| VAULT-10 | Phase 1 | Complete |
+| VAULT-11 | Phase 1 | Complete |
+| VAULT-12 | Phase 1 | Complete |
 | MCP-01 | Phase 2 | Pending |
 | MCP-02 | Phase 2 | Pending |
 | MCP-03 | Phase 2 | Pending |
@@ -141,8 +141,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PLAT-01 | Phase 4 | Pending |
 | PLAT-02 | Phase 1 | Pending |
 | PLAT-03 | Phase 1 | Pending |
-| PLAT-04 | Phase 1 | Pending |
-| PLAT-05 | Phase 1 | Pending |
+| PLAT-04 | Phase 1 | Complete |
+| PLAT-05 | Phase 1 | Complete |
 
 **Coverage:**
 - v1 requirements: 41 total

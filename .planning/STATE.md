@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 1 context gathered
-last_updated: "2026-03-18T10:03:42.341Z"
+status: in-progress
+stopped_at: Completed 01-secrets-vault/01-01-PLAN.md
+last_updated: "2026-03-18T11:57:48.207Z"
 last_activity: 2026-03-18 — Roadmap created, all 41 v1 requirements mapped across 4 phases
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 3
+  completed_plans: 1
   percent: 0
 ---
 
@@ -26,27 +26,27 @@ See: .planning/PROJECT.md (updated 2026-03-18)
 ## Current Position
 
 Phase: 1 of 4 (Secrets Vault)
-Plan: 0 of 3 in current phase
-Status: Ready to plan
-Last activity: 2026-03-18 — Roadmap created, all 41 v1 requirements mapped across 4 phases
+Plan: 1 of 3 in current phase
+Status: In progress
+Last activity: 2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: —
-- Total execution time: —
+- Total plans completed: 1
+- Average duration: 4min
+- Total execution time: 4min
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01-secrets-vault | 1 | 4min | 4min |
 
 **Recent Trend:**
-- Last 5 plans: —
+- Last 5 plans: 4min
 - Trend: —
 
 *Updated after each plan completion*
@@ -63,6 +63,9 @@ Recent decisions affecting current work:
 - [Init]: New dedicated pages over extending existing — four pillars warrant their own nav entries
 - [Init]: All MCP sources in v1 (curated, public, user, agent) — full feature set, not incremental
 - [Init]: Internal-first then multi-tenant — validates core before adding tenant isolation complexity
+- [Phase 01-secrets-vault]: GcpSecretManagerAdapter uses injectable client factory for testability without installing GCP package
+- [Phase 01-secrets-vault]: resolveSecretRefs uses matchAll + sequential await (not async String.replace) per research notes
+- [Phase 01-secrets-vault]: VaultStoreFile schemaVersion with migrateStore() for forward-compatible on-disk format
 
 ### Pending Todos
 
@@ -75,6 +78,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-18T10:03:42.333Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-secrets-vault/01-CONTEXT.md
+Last session: 2026-03-18T11:57:48.205Z
+Stopped at: Completed 01-secrets-vault/01-01-PLAN.md
+Resume file: None
