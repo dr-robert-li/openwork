@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: in-progress
-stopped_at: Completed 01-secrets-vault/01-01-PLAN.md
-last_updated: "2026-03-18T11:57:48.207Z"
-last_activity: 2026-03-18 — Roadmap created, all 41 v1 requirements mapped across 4 phases
+status: executing
+stopped_at: "Checkpoint: 01-secrets-vault/01-02 Task 3 awaiting human verify"
+last_updated: "2026-03-18T12:16:49.771Z"
+last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
-  percent: 0
+  completed_plans: 2
+  percent: 33
 ---
 
 # Project State
@@ -50,6 +50,7 @@ Progress: [███░░░░░░░] 33%
 - Trend: —
 
 *Updated after each plan completion*
+| Phase 01-secrets-vault P02 | 90 | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -66,6 +67,10 @@ Recent decisions affecting current work:
 - [Phase 01-secrets-vault]: GcpSecretManagerAdapter uses injectable client factory for testability without installing GCP package
 - [Phase 01-secrets-vault]: resolveSecretRefs uses matchAll + sequential await (not async String.replace) per research notes
 - [Phase 01-secrets-vault]: VaultStoreFile schemaVersion with migrateStore() for forward-compatible on-disk format
+- [Phase 01-secrets-vault]: Flat searchable table (spreadsheet-style) for vault UI over grouped/card layout — user decision from planning
+- [Phase 01-secrets-vault]: Ephemeral reveal pattern: eye icon holds plaintext in createSignal only, never in reactive store, cleared on onCleanup
+- [Phase 01-secrets-vault]: $SECRET auto-wiring happens server-side on POST /vault — injects env var reference into MCP server config automatically
+- [Phase 01-secrets-vault]: scopeForToken() legacy fallback: if config.token matches request token returns 'collaborator' — tests must not set config.token to owner token
 
 ### Pending Todos
 
@@ -78,6 +83,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-18T11:57:48.205Z
-Stopped at: Completed 01-secrets-vault/01-01-PLAN.md
+Last session: 2026-03-18T12:16:49.769Z
+Stopped at: Checkpoint: 01-secrets-vault/01-02 Task 3 awaiting human verify
 Resume file: None
