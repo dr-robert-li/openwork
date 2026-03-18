@@ -504,6 +504,29 @@ export type OpenworkAuditEntry = {
   timestamp: number;
 };
 
+// ============================================================
+// Vault types
+// ============================================================
+
+export type SecretType = "api_key" | "oauth_token" | "password" | "certificate" | "other";
+
+export type SecretMeta = {
+  id: string;
+  workspaceId: string;
+  keyName: string;
+  mcpServerName: string;
+  createdAt: number;
+  updatedAt: number;
+  secretType?: SecretType;
+  description?: string;
+  expiresAt?: number;
+  createdBy?: string;
+  rotation?: {
+    status: "pending";
+    overlapUntil: number;
+  };
+};
+
 export type OpenworkReloadTrigger = {
   type: "skill" | "plugin" | "config" | "mcp" | "agent" | "command";
   name?: string;
@@ -1788,6 +1811,89 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
         `/workspace/${encodeURIComponent(workspaceId)}/artifacts/${encodeURIComponent(artifactId)}`,
         { token, hostToken, timeoutMs: timeouts.binary },
       ),
+
+    // ============================================================
+    // Vault API client functions
+    // ============================================================
+
+    listSecrets: (workspaceId: string) =>
+      requestJson<{ items: SecretMeta[] }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault`,
+        { token, hostToken },
+      ),
+
+    createSecret: (
+      workspaceId: string,
+      data: {
+        keyName: string;
+        value: string;
+        mcpServerName: string;
+        secretType?: SecretType;
+        description?: string;
+        expiresAt?: number;
+      },
+    ) =>
+      requestJson<SecretMeta>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault`,
+        { token, hostToken, method: "POST", body: data },
+      ),
+
+    updateSecret: (
+      workspaceId: string,
+      secretId: string,
+      data: { value: string; description?: string; expiresAt?: number; secretType?: SecretType },
+    ) =>
+      requestJson<SecretMeta>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault/${encodeURIComponent(secretId)}`,
+        { token, hostToken, method: "PATCH", body: data },
+      ),
+
+    deleteSecret: (workspaceId: string, secretId: string) =>
+      requestJsonRaw<void>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault/${encodeURIComponent(secretId)}`,
+        { token, hostToken, method: "DELETE" },
+      ),
+
+    revealSecret: (workspaceId: string, secretId: string) =>
+      requestJson<{ value: string }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault/${encodeURIComponent(secretId)}/reveal`,
+        { token, hostToken },
+      ),
+
+    rotateSecret: (
+      workspaceId: string,
+      secretId: string,
+      data: { newValue: string; overlapMinutes?: number },
+    ) =>
+      requestJson<SecretMeta>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault/${encodeURIComponent(secretId)}/rotate`,
+        { token, hostToken, method: "POST", body: data },
+      ),
+
+    testVaultConnection: (workspaceId: string, data: { mcpServerName: string; env?: Record<string, string> }) =>
+      requestJson<{ ok: boolean; error?: string }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault/test`,
+        { token, hostToken, method: "POST", body: data },
+      ),
+
+    listVaultAudit: (workspaceId: string, params?: { secretId?: string; offset?: number; limit?: number }) => {
+      const search = new URLSearchParams();
+      if (params?.secretId) search.set("secretId", params.secretId);
+      if (params?.offset !== undefined) search.set("offset", String(params.offset));
+      if (params?.limit !== undefined) search.set("limit", String(params.limit));
+      const suffix = search.toString();
+      const path = suffix
+        ? `/workspace/${encodeURIComponent(workspaceId)}/vault/audit?${suffix}`
+        : `/workspace/${encodeURIComponent(workspaceId)}/vault/audit`;
+      return requestJson<{ items: OpenworkAuditEntry[]; total: number }>(baseUrl, path, { token, hostToken });
+    },
   };
 }
 

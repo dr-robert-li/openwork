@@ -45,6 +45,7 @@ import { DEFAULT_OPENWORK_PUBLISHER_BASE_URL, publishOpenworkBundleJson } from "
 import Button from "../components/button";
 import ExtensionsView from "./extensions";
 import ScheduledTasksView from "./scheduled";
+import VaultPage from "./vault";
 import ConfigView from "./config";
 import SettingsView from "./settings";
 import SkillsView from "./skills";
@@ -59,6 +60,7 @@ import {
   ChevronRight,
   Circle,
   History,
+  Key,
   Loader2,
   Menu,
   MessageCircle,
@@ -67,7 +69,7 @@ import {
   SlidersHorizontal,
   Zap,
 } from "lucide-solid";
-import type { Language } from "../../i18n";
+import { t, type Language } from "../../i18n";
 
 export type DashboardViewProps = {
   tab: DashboardTab;
@@ -305,6 +307,9 @@ export type DashboardViewProps = {
   notionBusy: boolean;
   connectNotion: () => void;
   openDebugShareLink: (rawUrl: string) => Promise<{ ok: boolean; message: string }>;
+  vaultUserScope?: "owner" | "collaborator" | "viewer";
+  vaultUserTokenHash?: string;
+  vaultExpiringCount?: number;
 };
 
 type SharedSkillItem = {
@@ -351,6 +356,8 @@ export default function DashboardView(props: DashboardViewProps) {
         return "Advanced";
       case "settings":
         return "Settings";
+      case "vault":
+        return "Secrets Vault";
       default:
         return "Automations";
     }
@@ -1402,6 +1409,27 @@ export default function DashboardView(props: DashboardViewProps) {
                 />
 
             </Match>
+
+            <Match when={props.tab === "vault"}>
+              <Show
+                when={props.openworkServerClient && props.openworkServerWorkspaceId && props.vaultUserScope && props.vaultUserScope !== "viewer"}
+                fallback={
+                  <div class="flex items-center justify-center py-16 text-sm text-gray-10">
+                    {props.vaultUserScope === "viewer"
+                      ? t("vault.errors.forbidden", props.language)
+                      : "Connect to an OpenWork server to use the Secrets Vault."}
+                  </div>
+                }
+              >
+                <VaultPage
+                  workspaceId={props.openworkServerWorkspaceId!}
+                  client={props.openworkServerClient!}
+                  userScope={props.vaultUserScope!}
+                  userTokenHash={props.vaultUserTokenHash}
+                  language={props.language}
+                />
+              </Show>
+            </Match>
           </Switch>
         </div>
 
@@ -1579,6 +1607,16 @@ export default function DashboardView(props: DashboardViewProps) {
           {navItem("skills", "Skills", <Zap size={18} />)}
           {navItem("mcp", "Extensions", <Box size={18} />)}
           {navItem("identities", "Messaging", <MessageCircle size={18} />)}
+          <Show when={props.vaultUserScope && props.vaultUserScope !== "viewer"}>
+            <div class="relative">
+              {navItem("vault", "Secrets Vault", <Key size={18} />)}
+              <Show when={(props.vaultExpiringCount ?? 0) > 0}>
+                <span class="absolute top-1 right-1 min-w-[16px] h-4 flex items-center justify-center rounded-full bg-yellow-9 text-[10px] text-white font-bold px-1 pointer-events-none">
+                  {props.vaultExpiringCount}
+                </span>
+              </Show>
+            </div>
+          </Show>
           <Show when={props.developerMode}>{navItem("config", "Advanced", <SlidersHorizontal size={18} />)}</Show>
         </div>
       </aside>

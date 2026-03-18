@@ -151,7 +151,8 @@ export type DashboardTab =
   | "mcp"
   | "identities"
   | "config"
-  | "settings";
+  | "settings"
+  | "vault";
 
 export type SettingsTab = "general" | "model" | "advanced" | "debug";
 
