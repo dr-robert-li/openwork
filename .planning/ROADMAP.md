@@ -1,0 +1,97 @@
+# Roadmap: OpenWork Extended Platform
+
+## Overview
+
+Four capability pillars transform OpenWork from a coding assistant with manual tool configuration into a self-extending agent platform. Pillars are built in dependency order: Secrets Vault first (no upstream dependencies, blocks all credentialed MCP connections), MCP Discovery second (enhanced by secrets for install-and-configure flow), Knowledge Base third (independent of secrets and MCP, can ship in parallel), and API Explorer last (depends on both vault storage and the registry install pathway). Each phase delivers a complete, independently verifiable capability.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Secrets Vault** - Encrypted secret storage per MCP server with CRUD GUI, masking, audit log, pluggable backend interface, and multi-tenant namespace isolation baked in from day one
+- [ ] **Phase 2: MCP Discovery** - Unified MCP server discovery page aggregating curated, public registry, user-uploaded, and agent-generated sources with one-click install, health indicators, and trust tier badges
+- [ ] **Phase 3: Knowledge Base** - Vector knowledge base with PII-sanitized ingestion pipeline, semantic search, agent push access, and per-tenant namespace isolation
+- [ ] **Phase 4: API Explorer & Agent Autonomy** - Agent-driven OpenAPI exploration, autonomous MCP server generation with approval gate, in-session management panel, and all four dedicated nav pages complete
+
+## Phase Details
+
+### Phase 1: Secrets Vault
+**Goal**: Users can securely store, manage, and rotate API keys scoped to MCP servers — and agents never see raw credential values
+**Depends on**: Nothing (first phase)
+**Requirements**: VAULT-01, VAULT-02, VAULT-03, VAULT-04, VAULT-05, VAULT-06, VAULT-07, VAULT-08, VAULT-09, VAULT-10, VAULT-11, VAULT-12, PLAT-02, PLAT-03, PLAT-04, PLAT-05
+**Success Criteria** (what must be TRUE):
+  1. User can add, edit, and delete secrets scoped to a specific MCP server through the Secrets Vault page — no config file editing required
+  2. Secret values are masked by default in all UI surfaces and reveal on click; they never appear in logs, API responses, or error messages
+  3. Rotating a secret triggers a connection test that confirms the new credential works before the old one is invalidated
+  4. All vault operations (create, read, update, delete, rotate) appear in an append-only audit log showing actor, timestamp, and outcome — never the plaintext value
+  5. A collaborator can read and use secrets while a viewer sees no secrets at all — owner/collaborator/viewer scopes are enforced
+**Plans**: TBD
+
+Plans:
+- [ ] 01-01: SecretsService backend — AES-256-GCM encrypted storage, SecretsBackend interface, EncryptedFileBackend adapter, GcpSecretManagerBackend adapter, opaque Secret type, OS keychain master key integration
+- [ ] 01-02: Vault GUI and API — Secrets Vault page (SolidJS), CRUD endpoints, masking UI, connection test flow, audit log display, role enforcement, $SECRET: reference injection at MCP spawn time
+- [ ] 01-03: Schema foundation — opencode.json schemaVersion field, per-tenant namespace path (secrets/{tenantId}/{serverName}/{keyName}), drizzle migration, PLAT-02/03/04/05 baseline
+
+### Phase 2: MCP Discovery
+**Goal**: Users can discover, evaluate trust, and install MCP servers from any source in a single unified UI — without editing configuration files
+**Depends on**: Phase 1
+**Requirements**: MCP-01, MCP-02, MCP-03, MCP-04, MCP-05, MCP-06, MCP-07, MCP-08
+**Success Criteria** (what must be TRUE):
+  1. User can search and browse MCP servers from the official registry (registry.modelcontextprotocol.io) and install one with a single click that auto-wires opencode.json
+  2. Every connected MCP server shows a real-time health/status indicator (connected, offline, needs auth, failed)
+  3. Visual trust tier badges distinguish curated/verified servers from community/unverified/agent-generated sources — full untruncated tool descriptions are visible before install
+  4. The discovery page shows all four source types in one unified view: curated list, public registry, user-uploaded packages, and agent-generated servers
+**Plans**: TBD
+
+Plans:
+- [ ] 02-01: RegistryService — SQLite registry cache with TTL, four-source aggregation (curated, official registry, user-uploaded, agent-generated), health ping, trust tier metadata, rate-limit-safe background refresh
+- [ ] 02-02: MCP Discovery page — search and filter UI, one-click install via existing addMcp(), trust tier badges, full tool description display, health status indicators, user-upload flow, pre-installed server expansion
+
+### Phase 3: Knowledge Base
+**Goal**: Users can upload documents and agents can push content into a searchable knowledge base — with PII sanitized before any data is embedded
+**Depends on**: Nothing (independent pillar; can execute after Phase 1 or in parallel)
+**Requirements**: KB-01, KB-02, KB-03, KB-04, KB-05, KB-06, KB-07, KB-08, KB-09
+**Success Criteria** (what must be TRUE):
+  1. User can upload a PDF, Markdown, or plain text document and see it indexed and searchable within the knowledge base — with a count of redacted PII patterns reported
+  2. PII patterns (emails, SSNs, API keys, credit cards, phone numbers) are detected and redacted on the full document before any chunking or embedding occurs
+  3. User can run a semantic search query and receive ranked results drawn from the knowledge base
+  4. Agents can push content into the knowledge base through the session interface, with PII sanitization enforced automatically
+  5. At session start, an agent can automatically retrieve relevant knowledge base content — and a second tenant's documents are never retrievable by the first tenant's queries
+**Plans**: TBD
+
+Plans:
+- [ ] 03-01: EmbedService pipeline — PiiSanitizer module (full-doc sanitize before chunk), LanceDB VectorBackend, per-tenant namespace isolation, semantic deduplication, chunking and embedding with @huggingface/transformers (all-MiniLM-L6-v2), agent-push endpoint
+- [ ] 03-02: Knowledge Base page — document upload UI (PDF/MD/TXT), ingestion progress with chunk count and redaction count, semantic search interface, session-start auto-retrieval integration
+
+### Phase 4: API Explorer & Agent Autonomy
+**Goal**: Agents can autonomously explore any API via OpenAPI spec, generate an MCP server wrapper, and register it through an approval gate — and all four platform pillars are accessible from dedicated nav pages
+**Depends on**: Phase 2 (generated MCPs install via registry flow), Phase 1 (generated MCPs store credentials in vault)
+**Requirements**: API-01, API-02, API-03, API-04, API-05, API-06, API-07, PLAT-01
+**Success Criteria** (what must be TRUE):
+  1. User or agent can provide an OpenAPI/Swagger spec URL and see all discovered endpoints, methods, parameters, and response schemas displayed in the API Explorer page
+  2. An agent can autonomously generate a typed TypeScript MCP server wrapper from a parsed spec, and the user sees the generated code in a diff-style approval modal before it is registered
+  3. Agent-initiated creation or update of tools and skills appears in the approval workflow; any agent-initiated delete requires explicit user approval before executing
+  4. Static analysis runs on all agent-generated MCP server code before the approval prompt is shown, blocking registration of code containing eval, exec, or shell: true patterns
+  5. All four dedicated pages (Secrets Vault, MCP Discovery, API Explorer, Knowledge Base) are accessible from the main navigation in both Desktop and Web deployment modes
+**Plans**: TBD
+
+Plans:
+- [ ] 04-01: APIExplorerService and agent pipeline — OpenAPI spec fetch and parse (openapi-typescript + openapi-fetch), APIExplorerAgent structured prompt for TypeScript MCP wrapper generation, static analysis gate (eval/exec/shell patterns), $SECRET: vault reference injection for generated server env vars
+- [ ] 04-02: API Explorer page and approval UI — endpoint map display, agent-trigger flow, code-diff approval modal, tool/skill creation workflow, right-side management panel (apps, tools, MCP servers in-session), all four nav entries wired up
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4
+(Phase 3 has no dependency on Phase 2 and may execute in parallel with Phase 2 if capacity allows)
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Secrets Vault | 0/3 | Not started | - |
+| 2. MCP Discovery | 0/2 | Not started | - |
+| 3. Knowledge Base | 0/2 | Not started | - |
+| 4. API Explorer & Agent Autonomy | 0/2 | Not started | - |
