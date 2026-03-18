@@ -29,12 +29,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Rotating a secret triggers a connection test that confirms the new credential works before the old one is invalidated
   4. All vault operations (create, read, update, delete, rotate) appear in an append-only audit log showing actor, timestamp, and outcome — never the plaintext value
   5. A collaborator can read and use secrets while a viewer sees no secrets at all — owner/collaborator/viewer scopes are enforced
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 01-01: SecretsService backend — AES-256-GCM encrypted storage, SecretsBackend interface, EncryptedFileBackend adapter, GcpSecretManagerBackend adapter, opaque Secret type, OS keychain master key integration
-- [ ] 01-02: Vault GUI and API — Secrets Vault page (SolidJS), CRUD endpoints, masking UI, connection test flow, audit log display, role enforcement, $SECRET: reference injection at MCP spawn time
-- [ ] 01-03: Schema foundation — opencode.json schemaVersion field, per-tenant namespace path (secrets/{tenantId}/{serverName}/{keyName}), drizzle migration, PLAT-02/03/04/05 baseline
+- [ ] 01-01-PLAN.md — SecretsService backend: AES-256-GCM encrypted storage, VaultAdapter interface, LocalVaultAdapter, GcpSecretManagerAdapter, CRUD + rotation + $SECRET resolution, vault audit logging, per-tenant isolation
+- [ ] 01-02-PLAN.md — Vault GUI and API: eight REST endpoints in server.ts, Vault page (SolidJS flat searchable table), masking UI, inline editing, bulk paste, connection test, role enforcement, MCP $SECRET injection wiring, i18n
+- [ ] 01-03-PLAN.md — Rotation experience UI: rotate-secret-modal with mandatory connection test, split-row dual-credential display, configurable overlap window, multi-select bulk rotate
 
 ### Phase 2: MCP Discovery
 **Goal**: Users can discover, evaluate trust, and install MCP servers from any source in a single unified UI — without editing configuration files
@@ -91,7 +91,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Secrets Vault | 0/3 | Not started | - |
+| 1. Secrets Vault | 0/3 | Planned | - |
 | 2. MCP Discovery | 0/2 | Not started | - |
 | 3. Knowledge Base | 0/2 | Not started | - |
 | 4. API Explorer & Agent Autonomy | 0/2 | Not started | - |
