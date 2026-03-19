@@ -93,6 +93,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Secrets Vault | 4/4 | Complete   | 2026-03-19 |
-| 2. MCP Discovery | 0/2 | Not started | - |
+| 2. MCP Discovery | 1/2 | In Progress|  |
 | 3. Knowledge Base | 0/2 | Not started | - |
 | 4. API Explorer & Agent Autonomy | 0/2 | Not started | - |

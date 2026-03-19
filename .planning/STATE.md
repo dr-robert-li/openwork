@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-03-19T03:23:55.833Z"
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-03-19T03:59:29.537Z"
 last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
+  total_plans: 6
+  completed_plans: 5
   percent: 33
 ---
 
@@ -54,6 +54,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01-secrets-vault P02 | 90min | 3 tasks | 11 files |
 | Phase 01-secrets-vault P03 | 5 | 1 tasks | 7 files |
 | Phase 01-secrets-vault P04 | 2 | 1 tasks | 2 files |
+| Phase 02-mcp-discovery P01 | 5min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,9 @@ Recent decisions affecting current work:
 - [Phase 01-secrets-vault]: Connection test uses testVaultConnection(mcpServerName) with existing server connection config — not injecting new credential value into live test; consistent with Plan 02 API design
 - [Phase 01-secrets-vault]: completeRotation/cancelRotation server endpoints added in Plan 03 — SecretsService methods existed from Plan 01 but were never wired to HTTP routes
 - [Phase 01-secrets-vault]: GET /mcp uses listMcpResolved; POST/DELETE /mcp keep listMcp — only the agent spawn path needs resolution
+- [Phase 02-mcp-discovery]: Server-side curated list mirrors constants.ts — both maintained independently to avoid cross-package import
+- [Phase 02-mcp-discovery]: RegistrySource fetches all results without server-side search to maximize cache hit rate; query filtering applied locally
+- [Phase 02-mcp-discovery]: dataDir derived from OPENWORK_DATA_DIR env or ~/.openwork — WorkspaceInfo has no dataDir field
 
 ### Pending Todos
 
@@ -89,6 +93,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-19T03:23:55.830Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-mcp-discovery/02-CONTEXT.md
+Last session: 2026-03-19T03:59:23.936Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None

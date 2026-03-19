@@ -24,14 +24,14 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### MCP Discovery & Registry
 
-- [ ] **MCP-01**: User can browse and search MCP servers from the official MCP Registry (registry.modelcontextprotocol.io)
+- [x] **MCP-01**: User can browse and search MCP servers from the official MCP Registry (registry.modelcontextprotocol.io)
 - [ ] **MCP-02**: User can one-click install an MCP server (auto-wires opencode.json config without manual editing)
-- [ ] **MCP-03**: Each connected MCP server displays a health/status indicator (connected, offline, needs auth, failed)
-- [ ] **MCP-04**: Unified discovery UI shows all four sources: curated list, public registry, user-uploaded, and agent-generated
+- [x] **MCP-03**: Each connected MCP server displays a health/status indicator (connected, offline, needs auth, failed)
+- [x] **MCP-04**: Unified discovery UI shows all four sources: curated list, public registry, user-uploaded, and agent-generated
 - [ ] **MCP-05**: User can upload or point to their own custom MCP server packages
-- [ ] **MCP-06**: Trust tier visual badges distinguish verified/curated servers from unverified/community/agent-generated sources
-- [ ] **MCP-07**: Full tool descriptions are displayed (not truncated) to prevent MCP tool poisoning
-- [ ] **MCP-08**: Pre-installed MCP servers expanded beyond existing 6 quick-connect options
+- [x] **MCP-06**: Trust tier visual badges distinguish verified/curated servers from unverified/community/agent-generated sources
+- [x] **MCP-07**: Full tool descriptions are displayed (not truncated) to prevent MCP tool poisoning
+- [x] **MCP-08**: Pre-installed MCP servers expanded beyond existing 6 quick-connect options
 
 ### API Explorer & Agent Autonomy
 
@@ -114,14 +114,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VAULT-10 | Phase 1 | Complete |
 | VAULT-11 | Phase 1 | Complete |
 | VAULT-12 | Phase 1 | Complete |
-| MCP-01 | Phase 2 | Pending |
+| MCP-01 | Phase 2 | Complete |
 | MCP-02 | Phase 2 | Pending |
-| MCP-03 | Phase 2 | Pending |
-| MCP-04 | Phase 2 | Pending |
+| MCP-03 | Phase 2 | Complete |
+| MCP-04 | Phase 2 | Complete |
 | MCP-05 | Phase 2 | Pending |
-| MCP-06 | Phase 2 | Pending |
-| MCP-07 | Phase 2 | Pending |
-| MCP-08 | Phase 2 | Pending |
+| MCP-06 | Phase 2 | Complete |
+| MCP-07 | Phase 2 | Complete |
+| MCP-08 | Phase 2 | Complete |
 | API-01 | Phase 4 | Pending |
 | API-02 | Phase 4 | Pending |
 | API-03 | Phase 4 | Pending |
