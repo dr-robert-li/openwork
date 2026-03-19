@@ -40,7 +40,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **API-03**: Agent can autonomously fetch an OpenAPI spec, generate an MCP server wrapper, and register it (with user approval)
 - [x] **API-04**: Agent can create and update tools and skills from discovered API endpoints
 - [x] **API-05**: Agent-initiated deletes of any artifact (MCP server, tool, skill) require explicit user approval
-- [ ] **API-06**: Right-side management panel shows apps, tools, and MCP servers in-session without navigating away
+- [x] **API-06**: Right-side management panel shows apps, tools, and MCP servers in-session without navigating away
 - [x] **API-07**: Agent-generated MCP server code is sandboxed and reviewed before registration
 
 ### Knowledge Base & Vector DB
@@ -57,7 +57,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Platform & UI
 
-- [ ] **PLAT-01**: New dedicated pages for Secrets Vault, MCP Discovery, API Explorer, and Knowledge Base with their own nav entries
+- [x] **PLAT-01**: New dedicated pages for Secrets Vault, MCP Discovery, API Explorer, and Knowledge Base with their own nav entries
 - [x] **PLAT-02**: All new pages follow existing SolidJS/Tailwind/Lucide design patterns
 - [x] **PLAT-03**: New features work in both Desktop (Tauri) and Web deployment modes
 - [x] **PLAT-04**: opencode.json schema versioned with migration functions for backwards compatibility
@@ -127,7 +127,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | API-03 | Phase 4 | Complete |
 | API-04 | Phase 4 | Complete |
 | API-05 | Phase 4 | Complete |
-| API-06 | Phase 4 | Pending |
+| API-06 | Phase 4 | Complete |
 | API-07 | Phase 4 | Complete |
 | KB-01 | Phase 3 | Complete |
 | KB-02 | Phase 3 | Complete |
@@ -138,7 +138,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | KB-07 | Phase 3 | Complete |
 | KB-08 | Phase 3 | Complete |
 | KB-09 | Phase 3 | Complete |
-| PLAT-01 | Phase 4 | Pending |
+| PLAT-01 | Phase 4 | Complete |
 | PLAT-02 | Phase 1 | Complete |
 | PLAT-03 | Phase 1 | Complete |
 | PLAT-04 | Phase 1 | Complete |
