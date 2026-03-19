@@ -1,6 +1,7 @@
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { isTauriRuntime } from "../utils";
 import type { ScheduledJob } from "./tauri";
+import type { McpDiscoveryEntry } from "../types";
 
 export type OpenworkServerCapabilities = {
   skills: { read: boolean; write: boolean; source: "openwork" | "opencode" };
@@ -1907,6 +1908,22 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
         ? `/workspace/${encodeURIComponent(workspaceId)}/vault/audit?${suffix}`
         : `/workspace/${encodeURIComponent(workspaceId)}/vault/audit`;
       return requestJson<{ items: OpenworkAuditEntry[]; total: number }>(baseUrl, path, { token, hostToken });
+    },
+
+    // ============================================================
+    // MCP Discovery
+    // ============================================================
+
+    discoverMcp: (workspaceId: string, params?: { search?: string; source?: string }) => {
+      const qs = new URLSearchParams();
+      if (params?.search) qs.set("search", params.search);
+      if (params?.source) qs.set("source", params.source);
+      const suffix = qs.toString();
+      return requestJson<{ items: McpDiscoveryEntry[] }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/mcp/discover${suffix ? `?${suffix}` : ""}`,
+        { token, hostToken },
+      );
     },
   };
 }

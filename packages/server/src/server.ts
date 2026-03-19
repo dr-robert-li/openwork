@@ -3382,6 +3382,18 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
     return jsonResponse({ ok: true });
   });
 
+  // GET /workspace/:id/mcp/discover — MCP server discovery (aggregates curated, registry, user, agent sources)
+  addRoute(routes, "GET", "/workspace/:id/mcp/discover", "client", async (ctx) => {
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const search = ctx.url.searchParams.get("search") ?? "";
+    const source = ctx.url.searchParams.get("source") ?? "all";
+    const noCache = ctx.url.searchParams.get("noCache") === "1";
+    const dataDir = process.env.OPENWORK_DATA_DIR?.trim() || join(homedir(), ".openwork");
+    const { discoverAll } = await import("./registry-source.js");
+    const items = await discoverAll(search, source, workspace.path, dataDir, { noCache });
+    return jsonResponse({ items });
+  });
+
   addRoute(routes, "GET", "/workspace/:id/commands", "client", async (ctx) => {
     const scope = ctx.url.searchParams.get("scope") === "global" ? "global" : "workspace";
     if (scope === "global") {
