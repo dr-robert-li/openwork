@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-secrets-vault/01-03-PLAN.md
-last_updated: "2026-03-19T01:27:05.686Z"
+stopped_at: Completed 01-secrets-vault/01-04-PLAN.md
+last_updated: "2026-03-19T02:28:40.583Z"
 last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  total_plans: 4
+  completed_plans: 4
   percent: 33
 ---
 
@@ -53,6 +53,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01-secrets-vault P02 | 90 | 2 tasks | 11 files |
 | Phase 01-secrets-vault P02 | 90min | 3 tasks | 11 files |
 | Phase 01-secrets-vault P03 | 5 | 1 tasks | 7 files |
+| Phase 01-secrets-vault P04 | 2 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,7 @@ Recent decisions affecting current work:
 - [Phase 01-secrets-vault]: scopeForToken() legacy fallback: if config.token matches request token returns 'collaborator' — tests must not set config.token to owner token
 - [Phase 01-secrets-vault]: Connection test uses testVaultConnection(mcpServerName) with existing server connection config — not injecting new credential value into live test; consistent with Plan 02 API design
 - [Phase 01-secrets-vault]: completeRotation/cancelRotation server endpoints added in Plan 03 — SecretsService methods existed from Plan 01 but were never wired to HTTP routes
+- [Phase 01-secrets-vault]: GET /mcp uses listMcpResolved; POST/DELETE /mcp keep listMcp — only the agent spawn path needs resolution
 
 ### Pending Todos
 
@@ -87,6 +89,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-19T01:27:05.684Z
-Stopped at: Completed 01-secrets-vault/01-03-PLAN.md
+Last session: 2026-03-19T02:28:40.581Z
+Stopped at: Completed 01-secrets-vault/01-04-PLAN.md
 Resume file: None
