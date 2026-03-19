@@ -13,7 +13,7 @@ Four capability pillars transform OpenWork from a coding assistant with manual t
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Secrets Vault** - Encrypted secret storage per MCP server with CRUD GUI, masking, audit log, pluggable backend interface, and multi-tenant namespace isolation baked in from day one (completed 2026-03-19)
-- [ ] **Phase 2: MCP Discovery** - Unified MCP server discovery page aggregating curated, public registry, user-uploaded, and agent-generated sources with one-click install, health indicators, and trust tier badges
+- [x] **Phase 2: MCP Discovery** ✓ (2026-03-19) - Unified MCP server discovery page aggregating curated, public registry, user-uploaded, and agent-generated sources with one-click install, health indicators, and trust tier badges
 - [ ] **Phase 3: Knowledge Base** - Vector knowledge base with PII-sanitized ingestion pipeline, semantic search, agent push access, and per-tenant namespace isolation
 - [ ] **Phase 4: API Explorer & Agent Autonomy** - Agent-driven OpenAPI exploration, autonomous MCP server generation with approval gate, in-session management panel, and all four dedicated nav pages complete
 
@@ -93,6 +93,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Secrets Vault | 4/4 | Complete   | 2026-03-19 |
-| 2. MCP Discovery | 1/2 | In Progress|  |
+| 2. MCP Discovery | 2/2 | Complete | 2026-03-19 |
 | 3. Knowledge Base | 0/2 | Not started | - |
 | 4. API Explorer & Agent Autonomy | 0/2 | Not started | - |
