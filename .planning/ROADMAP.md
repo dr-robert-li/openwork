@@ -62,11 +62,12 @@ Plans:
   3. User can run a semantic search query and receive ranked results drawn from the knowledge base
   4. Agents can push content into the knowledge base through the session interface, with PII sanitization enforced automatically
   5. At session start, an agent can automatically retrieve relevant knowledge base content — and a second tenant's documents are never retrievable by the first tenant's queries
-**Plans**: 2 plans
+**Plans**: 3 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — KB backend pipeline: KbService metadata store, PII sanitization (full-doc before chunk), EmbedService (all-MiniLM-L6-v2), KbVectorStore (LanceDB table-per-workspace), KbIngestService orchestrator, semantic deduplication, nine KB endpoints in server.ts, agent-push endpoint, session-start retrieval endpoint
-- [ ] 03-02-PLAN.md — Knowledge Base page: split-panel layout (docs table + search), four upload methods (drag-drop, file picker, paste, URL), inline ingestion progress, PII redaction badge + expandable report, semantic search with filters, chunk viewer with redaction highlights, dashboard tab, session-start auto-retrieval client wiring
+- [x] 03-01-PLAN.md — KB backend pipeline: KbService metadata store, PII sanitization (full-doc before chunk), EmbedService (all-MiniLM-L6-v2), KbVectorStore (LanceDB table-per-workspace), KbIngestService orchestrator, semantic deduplication, nine KB endpoints in server.ts, agent-push endpoint, session-start retrieval endpoint
+- [x] 03-02-PLAN.md — Knowledge Base page: split-panel layout (docs table + search), four upload methods (drag-drop, file picker, paste, URL), inline ingestion progress, PII redaction badge + expandable report, semantic search with filters, chunk viewer with redaction highlights, dashboard tab, session-start auto-retrieval client wiring
+- [ ] 03-03-PLAN.md — Gap closure: Fix server-client interface mismatches in upload (response shape + JSON body parsing) and reindex (response type + raw content persistence for re-ingestion)
 
 ### Phase 4: API Explorer & Agent Autonomy
 **Goal**: Agents can autonomously explore any API via OpenAPI spec, generate an MCP server wrapper, and register it through an approval gate — and all four platform pillars are accessible from dedicated nav pages
@@ -94,5 +95,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 |-------|----------------|--------|-----------|
 | 1. Secrets Vault | 4/4 | Complete   | 2026-03-19 |
 | 2. MCP Discovery | 2/2 | Complete | 2026-03-19 |
-| 3. Knowledge Base | 1/2 | In Progress|  |
+| 3. Knowledge Base | 2/3 | In Progress|  |
 | 4. API Explorer & Agent Autonomy | 0/2 | Not started | - |
