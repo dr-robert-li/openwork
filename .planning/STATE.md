@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 03-knowledge-base-02-PLAN.md
-last_updated: "2026-03-19T06:22:58.565Z"
+stopped_at: Completed 03-knowledge-base-03-PLAN.md
+last_updated: "2026-03-19T09:23:59.721Z"
 last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 8
-  completed_plans: 8
+  total_plans: 9
+  completed_plans: 9
   percent: 33
 ---
 
@@ -58,6 +58,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 02-mcp-discovery P02 | 15 | 3 tasks | 8 files |
 | Phase 03-knowledge-base P01 | 13 | 2 tasks | 11 files |
 | Phase 03-knowledge-base P02 | 25 | 3 tasks | 9 files |
+| Phase 03-knowledge-base P03 | 12 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,8 @@ Recent decisions affecting current work:
 - [Phase 03-knowledge-base]: Resizable KB panel divider persisted to localStorage key kb-panel-split, re-validated against window dimensions on mount
 - [Phase 03-knowledge-base]: KB tab visible to owner/collaborator only — viewer excluded, matching vault pattern
 - [Phase 03-knowledge-base]: Invisible KB context injection at session-start via safeAsync with empty-array fallback — KB failure never blocks session
+- [Phase 03-knowledge-base]: Client reads result.documents[0] matching server's existing plural shape — no server contract change needed
+- [Phase 03-knowledge-base]: reindex returns 422 kb_no_raw_content for legacy documents without raw content rather than silently no-oping
 
 ### Pending Todos
 
@@ -105,6 +108,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-19T06:22:58.563Z
-Stopped at: Completed 03-knowledge-base-02-PLAN.md
+Last session: 2026-03-19T09:23:59.719Z
+Stopped at: Completed 03-knowledge-base-03-PLAN.md
 Resume file: None
