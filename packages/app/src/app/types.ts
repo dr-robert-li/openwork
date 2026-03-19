@@ -369,3 +369,46 @@ export type McpDiscoveryEntry = {
   repositoryUrl?: string;
   websiteUrl?: string;
 };
+
+// ============================================================
+// Knowledge Base types
+// ============================================================
+
+export type KbDocumentStatus = "pending" | "sanitizing" | "chunking" | "embedding" | "ready" | "error";
+
+export type KbPiiReport = {
+  total: number;
+  byType: Record<string, number>;
+};
+
+export type KbDocument = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  mimeType: string;
+  sourceType: "user-upload" | "agent-push" | "url-fetch" | "paste";
+  sizeBytes: number;
+  chunkCount: number;
+  piiReport: KbPiiReport;
+  status: KbDocumentStatus;
+  errorMessage?: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type KbSearchResult = {
+  id: string;
+  doc_id: string;
+  text: string;
+  chunk_index: number;
+  source_type: string;
+  similarityPct: number;
+};
+
+export type KbChunk = {
+  id: string;
+  doc_id: string;
+  chunk_index: number;
+  text: string;
+  source_type: string;
+};

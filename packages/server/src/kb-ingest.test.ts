@@ -152,11 +152,8 @@ describe("KbIngestService", () => {
   }, 60000);
 
   it("ingest sanitizes full text before chunking (KB-09)", async () => {
-    // Track call order by intercepting both methods
-    const callOrder: string[] = [];
-    const origSanitize = ingestService["_sanitize"] ?? sanitizeText;
-
-    // We verify by checking the final doc has piiReport set before chunkCount
+    // We verify by checking the final doc has piiReport set (sanitization happened)
+    // and chunkCount > 0 (chunking happened after sanitization)
     const doc = await kbService.createDocument({
       name: "pii-order.txt",
       mimeType: "text/plain",

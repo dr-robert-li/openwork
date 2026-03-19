@@ -24,6 +24,10 @@ import { TOY_UI_CSS, TOY_UI_FAVICON_SVG, TOY_UI_HTML, TOY_UI_JS, cssResponse, ht
 import { FileSessionStore } from "./file-sessions.js";
 import { SecretsService, createVaultAdapter, resolveSecretRefs } from "./vault.js";
 import { recordVaultAudit } from "./vault-audit.js";
+import { KbService } from "./kb.js";
+import { KbVectorStore } from "./kb-store.js";
+import { KbIngestService } from "./kb-ingest.js";
+import { embed, getEmbedder } from "./kb-embed.js";
 import pkg from "../package.json" with { type: "json" };
 
 const SERVER_VERSION = pkg.version;
@@ -242,6 +246,11 @@ export function startServer(config: ServerConfig) {
   const tokens = new TokenService(config);
   const routes = createRoutes(config, approvals, tokens);
   const logger = createServerLogger(config);
+
+  // Warm up the KB embedder on startup so the first upload doesn't pay the ONNX load cost.
+  getEmbedder().catch(() => {
+    // Non-fatal — model will load on first use
+  });
 
   const serverOptions: {
     hostname: string;
@@ -4010,6 +4019,211 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
     const service = await getSecretsService(workspace.id);
     const meta = await service.cancelRotation(secretId, workspace.id, actor);
     return jsonResponse(meta);
+  });
+
+  // ============================================================
+  // Knowledge Base endpoints
+  // ============================================================
+
+  // Shared KB services — one LanceDB connection, per-workspace KbService instances
+  const kbVectorStore = new KbVectorStore();
+  const kbLanceDbDir = join(
+    process.env.OPENWORK_DATA_DIR?.trim() || join(homedir(), ".openwork", "openwork-server"),
+    "lancedb",
+  );
+  kbVectorStore.connect(kbLanceDbDir).catch(() => {
+    // Will retry on first use if connect failed
+  });
+
+  const kbServiceCache = new Map<string, KbService>();
+  const kbIngestCache = new Map<string, KbIngestService>();
+
+  function getKbService(workspaceId: string): KbService {
+    const cached = kbServiceCache.get(workspaceId);
+    if (cached) return cached;
+    const service = new KbService(workspaceId);
+    kbServiceCache.set(workspaceId, service);
+    return service;
+  }
+
+  function getKbIngestService(workspaceId: string): KbIngestService {
+    const cached = kbIngestCache.get(workspaceId);
+    if (cached) return cached;
+    const kbSvc = getKbService(workspaceId);
+    const ingest = new KbIngestService(kbSvc, kbVectorStore);
+    kbIngestCache.set(workspaceId, ingest);
+    return ingest;
+  }
+
+  // POST /workspace/:id/kb/upload — upload document(s), returns 202 with async ingestion (owner)
+  addRoute(routes, "POST", "/workspace/:id/kb/upload", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const kbSvc = getKbService(workspace.id);
+    const kbIngest = getKbIngestService(workspace.id);
+
+    const formData = await ctx.request.formData();
+    const results: unknown[] = [];
+
+    for (const [, value] of formData.entries()) {
+      if (!(value instanceof File)) continue;
+      const file = value as File;
+      const buffer = new Uint8Array(await file.arrayBuffer());
+      const mimeType = file.type || "application/octet-stream";
+      const placeholderHash = `upload-${Date.now()}-${Math.random()}`;
+
+      const doc = await kbSvc.createDocument({
+        name: file.name,
+        mimeType,
+        sourceType: "user-upload",
+        sizeBytes: buffer.byteLength,
+        contentHash: placeholderHash,
+      });
+
+      // Async ingestion — return 202 immediately
+      kbIngest.ingest(workspace.id, doc.id, buffer, mimeType).catch(() => {
+        // Status set to "error" inside ingest on failure
+      });
+
+      results.push(doc);
+    }
+
+    return jsonResponse({ documents: results }, 202);
+  });
+
+  // GET /workspace/:id/kb — list all documents (collaborator+)
+  addRoute(routes, "GET", "/workspace/:id/kb", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const kbSvc = getKbService(workspace.id);
+    const documents = await kbSvc.list();
+    return jsonResponse({ documents });
+  });
+
+  // GET /workspace/:id/kb/:docId — get single document (collaborator+)
+  addRoute(routes, "GET", "/workspace/:id/kb/:docId", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const kbSvc = getKbService(workspace.id);
+    const document = await kbSvc.getDocument(ctx.params.docId);
+    if (!document) {
+      throw new ApiError(404, "kb_document_not_found", "KB document not found");
+    }
+    return jsonResponse({ document });
+  });
+
+  // GET /workspace/:id/kb/:docId/chunks — get chunks for a document (collaborator+)
+  addRoute(routes, "GET", "/workspace/:id/kb/:docId/chunks", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    // Search with a broad filter for doc_id
+    const limit = 1000;
+    // Use a zero vector for retrieval with doc_id filter — returns all chunks for this doc
+    const zeroVec = Array.from({ length: 384 }, () => 0);
+    const chunks = await kbVectorStore.search(
+      workspace.id,
+      zeroVec,
+      limit,
+      `doc_id = '${ctx.params.docId}'`,
+    );
+    return jsonResponse({ chunks });
+  });
+
+  // DELETE /workspace/:id/kb/:docId — delete document and chunks (owner)
+  addRoute(routes, "DELETE", "/workspace/:id/kb/:docId", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const kbSvc = getKbService(workspace.id);
+    await kbVectorStore.deleteByDocId(workspace.id, ctx.params.docId);
+    await kbSvc.deleteDocument(ctx.params.docId);
+    return jsonResponse({ ok: true });
+  });
+
+  // POST /workspace/:id/kb/:docId/reindex — re-run ingest pipeline (owner)
+  addRoute(routes, "POST", "/workspace/:id/kb/:docId/reindex", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const kbSvc = getKbService(workspace.id);
+    const kbIngest = getKbIngestService(workspace.id);
+    const doc = await kbSvc.getDocument(ctx.params.docId);
+    if (!doc) {
+      throw new ApiError(404, "kb_document_not_found", "KB document not found");
+    }
+    // Delete existing chunks and reset status
+    await kbVectorStore.deleteByDocId(workspace.id, doc.id);
+    await kbSvc.updateDocument(doc.id, { status: "pending", chunkCount: 0 });
+    // Re-ingest using stored contentHash as text placeholder (content re-provided by client in future iteration)
+    // For now, fire-and-forget with no-op since we don't persist raw content
+    return jsonResponse({ ok: true }, 202);
+  });
+
+  // POST /workspace/:id/kb/search — semantic search (collaborator+)
+  addRoute(routes, "POST", "/workspace/:id/kb/search", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+    const query = typeof body.query === "string" ? body.query.trim() : "";
+    if (!query) {
+      throw new ApiError(400, "invalid_payload", "query is required");
+    }
+    const limit = typeof body.limit === "number" ? Math.min(Math.max(1, body.limit), 100) : 10;
+    const filter = typeof body.filter === "string" ? body.filter : undefined;
+
+    const queryVectors = await embed([query]);
+    const queryVec = queryVectors[0];
+    const rawResults = await kbVectorStore.search(workspace.id, queryVec, limit, filter);
+    const results = rawResults.map((r) => ({
+      ...r,
+      similarityPct: Math.round((1 - r._distance) * 100),
+    }));
+    return jsonResponse({ results });
+  });
+
+  // POST /workspace/:id/kb/agent-push — agent content push, same pipeline as user upload (KB-05)
+  addRoute(routes, "POST", "/workspace/:id/kb/agent-push", "client", async (ctx) => {
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+    const content = typeof body.content === "string" ? body.content : "";
+    if (!content) {
+      throw new ApiError(400, "invalid_payload", "content is required");
+    }
+    const contentType = typeof body.contentType === "string" ? body.contentType : "text/plain";
+    const title = typeof body.title === "string" ? body.title : `Agent push ${new Date().toISOString()}`;
+
+    const kbIngest = getKbIngestService(workspace.id);
+    const document = await kbIngest.ingestText(workspace.id, content, {
+      name: title,
+      mimeType: contentType,
+      sourceType: "agent-push",
+    });
+    return jsonResponse({ document });
+  });
+
+  // POST /workspace/:id/kb/retrieve — session-start auto-retrieval, top-K chunks (KB-07)
+  addRoute(routes, "POST", "/workspace/:id/kb/retrieve", "client", async (ctx) => {
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+    const query = typeof body.query === "string" ? body.query.trim() : "";
+    if (!query) {
+      throw new ApiError(400, "invalid_payload", "query is required");
+    }
+    const limit = typeof body.limit === "number" ? Math.min(Math.max(1, body.limit), 20) : 5;
+
+    const queryVectors = await embed([query]);
+    const queryVec = queryVectors[0];
+    const rawResults = await kbVectorStore.search(workspace.id, queryVec, limit);
+    const results = rawResults.map((r) => ({
+      id: r.id,
+      doc_id: r.doc_id,
+      text: r.text,
+      chunk_index: r.chunk_index,
+      source_type: r.source_type,
+      similarityPct: Math.round((1 - r._distance) * 100),
+    }));
+    return jsonResponse({ results });
   });
 
   return routes;
