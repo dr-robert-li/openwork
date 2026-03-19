@@ -339,3 +339,33 @@ export type UpdateHandle = {
   install: () => Promise<void>;
   downloadAndInstall: (onEvent?: (event: any) => void) => Promise<void>;
 };
+
+// ============================================================
+// MCP Discovery types
+// ============================================================
+
+export type TrustTier = "official" | "registry" | "user" | "agent";
+
+export type DiscoveryTransport = "remote" | "local" | "both";
+
+export type McpDiscoveryEntry = {
+  id: string;
+  name: string;
+  title?: string;
+  description: string;
+  trustTier: TrustTier;
+  source: "curated" | "registry" | "user" | "agent";
+  transportType: DiscoveryTransport;
+  remoteUrl?: string;
+  localCommand?: string[];
+  requiresAuth: boolean;
+  requiredHeaders?: Array<{ name: string; description: string; isSecret: boolean }>;
+  tools?: Array<{ name: string; description: string }>;
+  installedAs?: string;
+  installStatus?: McpStatus;
+  iconUrl?: string;
+  tags?: string[];
+  version?: string;
+  repositoryUrl?: string;
+  websiteUrl?: string;
+};
