@@ -4493,6 +4493,21 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
       } catch {
         // Directory may not exist — ignore
       }
+    } else if (artifactType === "tool" || artifactType === "skill") {
+      // Tool and skill artifacts are registered in the agent catalog.
+      // Remove from agent-mcp-servers.json if present.
+      const dataDir = process.env.OPENWORK_DATA_DIR?.trim() || join(homedir(), ".openwork");
+      const catalogPath = join(dataDir, "agent-mcp-servers.json");
+      try {
+        const existing = await readFile(catalogPath, "utf8");
+        let catalog = JSON.parse(existing) as Array<Record<string, unknown>>;
+        if (Array.isArray(catalog)) {
+          catalog = catalog.filter((e) => e.name !== artifactName);
+          await writeFile(catalogPath, JSON.stringify(catalog, null, 2) + "\n", "utf8");
+        }
+      } catch {
+        // Catalog may not exist yet — ignore
+      }
     } else {
       throw new ApiError(400, "invalid_artifact_type", `Unsupported artifactType: ${artifactType}`);
     }
