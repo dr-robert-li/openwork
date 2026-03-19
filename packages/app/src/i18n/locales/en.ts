@@ -536,6 +536,22 @@ export default {
   "mcp.auth.failed_to_start_oauth": "Failed to start OAuth flow",
   "mcp.auth.oauth_completed_reload": "OAuth completed. Reload the engine to activate the MCP.",
 
+  // ==================== MCP Discovery ====================
+  "mcpDiscovery.title": "MCP Servers",
+  "mcpDiscovery.search": "Search servers...",
+  "mcpDiscovery.filterAll": "All Sources",
+  "mcpDiscovery.filterOfficial": "Official",
+  "mcpDiscovery.filterRegistry": "Registry",
+  "mcpDiscovery.filterUser": "User",
+  "mcpDiscovery.filterAgent": "Agent",
+  "mcpDiscovery.install": "Install",
+  "mcpDiscovery.connected": "Connected",
+  "mcpDiscovery.remove": "Remove",
+  "mcpDiscovery.removeConfirm": "Remove {name}? This will disconnect the server.",
+  "mcpDiscovery.noResults": "No servers found",
+  "mcpDiscovery.addCustom": "Add Custom",
+  "mcpDiscovery.trustWarning": "This server is unverified. Review tool descriptions carefully before installing.",
+
   // ==================== Settings ====================
   "settings.title": "Settings",
   "settings.connection": "Connection",

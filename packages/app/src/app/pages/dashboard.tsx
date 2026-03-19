@@ -44,6 +44,7 @@ import { DEFAULT_OPENWORK_PUBLISHER_BASE_URL, publishOpenworkBundleJson } from "
 
 import Button from "../components/button";
 import ExtensionsView from "./extensions";
+import McpDiscoveryPage from "./mcp-discovery";
 import ScheduledTasksView from "./scheduled";
 import VaultPage from "./vault";
 import ConfigView from "./config";
@@ -1227,9 +1228,18 @@ export default function DashboardView(props: DashboardViewProps) {
               />
             </Match>
 
-            <Match when={props.tab === "plugins" || props.tab === "mcp"}>
+            <Match when={props.tab === "mcp"}>
+              <McpDiscoveryPage
+                mcpStatuses={props.mcpStatuses}
+                reloadMcpEngine={props.reloadMcpEngine}
+                workspaceId={props.openworkServerWorkspaceId}
+                openworkServerClient={props.openworkServerClient}
+              />
+            </Match>
+
+            <Match when={props.tab === "plugins"}>
               <ExtensionsView
-                initialSection={props.tab === "plugins" ? "plugins" : "mcp"}
+                initialSection="plugins"
                 setDashboardTab={props.setTab}
                 busy={props.busy}
                 activeWorkspaceRoot={props.activeWorkspaceRoot}
