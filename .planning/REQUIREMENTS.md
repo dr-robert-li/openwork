@@ -35,13 +35,13 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### API Explorer & Agent Autonomy
 
-- [ ] **API-01**: User or agent can provide an OpenAPI/Swagger spec URL and the system parses and maps all endpoints
-- [ ] **API-02**: API Explorer page displays discovered endpoints with methods, parameters, and response schemas
-- [ ] **API-03**: Agent can autonomously fetch an OpenAPI spec, generate an MCP server wrapper, and register it (with user approval)
-- [ ] **API-04**: Agent can create and update tools and skills from discovered API endpoints
-- [ ] **API-05**: Agent-initiated deletes of any artifact (MCP server, tool, skill) require explicit user approval
+- [x] **API-01**: User or agent can provide an OpenAPI/Swagger spec URL and the system parses and maps all endpoints
+- [x] **API-02**: API Explorer page displays discovered endpoints with methods, parameters, and response schemas
+- [x] **API-03**: Agent can autonomously fetch an OpenAPI spec, generate an MCP server wrapper, and register it (with user approval)
+- [x] **API-04**: Agent can create and update tools and skills from discovered API endpoints
+- [x] **API-05**: Agent-initiated deletes of any artifact (MCP server, tool, skill) require explicit user approval
 - [ ] **API-06**: Right-side management panel shows apps, tools, and MCP servers in-session without navigating away
-- [ ] **API-07**: Agent-generated MCP server code is sandboxed and reviewed before registration
+- [x] **API-07**: Agent-generated MCP server code is sandboxed and reviewed before registration
 
 ### Knowledge Base & Vector DB
 
@@ -122,13 +122,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MCP-06 | Phase 2 | Complete |
 | MCP-07 | Phase 2 | Complete |
 | MCP-08 | Phase 2 | Complete |
-| API-01 | Phase 4 | Pending |
-| API-02 | Phase 4 | Pending |
-| API-03 | Phase 4 | Pending |
-| API-04 | Phase 4 | Pending |
-| API-05 | Phase 4 | Pending |
+| API-01 | Phase 4 | Complete |
+| API-02 | Phase 4 | Complete |
+| API-03 | Phase 4 | Complete |
+| API-04 | Phase 4 | Complete |
+| API-05 | Phase 4 | Complete |
 | API-06 | Phase 4 | Pending |
-| API-07 | Phase 4 | Pending |
+| API-07 | Phase 4 | Complete |
 | KB-01 | Phase 3 | Complete |
 | KB-02 | Phase 3 | Complete |
 | KB-03 | Phase 3 | Complete |
