@@ -123,7 +123,8 @@ export function KbProvider(
 
   const uploadFile = async (file: File): Promise<KbDocument> => {
     const result = await props.client.uploadKbDocument(props.workspaceId, file);
-    const doc = result.document;
+    const doc = result.documents[0];
+    if (!doc) throw new Error("Upload failed: no document returned");
     setState("documents", (list) => [doc, ...list]);
     pollDocumentStatus(doc.id);
     return doc;
@@ -131,7 +132,8 @@ export function KbProvider(
 
   const uploadText = async (title: string, content: string): Promise<KbDocument> => {
     const result = await props.client.uploadKbText(props.workspaceId, { title, content });
-    const doc = result.document;
+    const doc = result.documents[0];
+    if (!doc) throw new Error("Upload failed: no document returned");
     setState("documents", (list) => [doc, ...list]);
     pollDocumentStatus(doc.id);
     return doc;
@@ -139,7 +141,8 @@ export function KbProvider(
 
   const uploadUrl = async (url: string, title?: string): Promise<KbDocument> => {
     const result = await props.client.fetchKbUrl(props.workspaceId, { url, title });
-    const doc = result.document;
+    const doc = result.documents[0];
+    if (!doc) throw new Error("Upload failed: no document returned");
     setState("documents", (list) => [doc, ...list]);
     pollDocumentStatus(doc.id);
     return doc;
@@ -157,12 +160,12 @@ export function KbProvider(
   };
 
   const reindexDocument = async (docId: string): Promise<void> => {
-    const result = await props.client.reindexKbDocument(props.workspaceId, docId);
-    const doc = result.document;
+    await props.client.reindexKbDocument(props.workspaceId, docId);
+    // Optimistically update the document status in the local store
     setState("documents", (list) =>
-      list.map((d) => (d.id === docId ? doc : d)),
+      list.map((d) => (d.id === docId ? { ...d, status: "pending" as const, chunkCount: 0 } : d)),
     );
-    pollDocumentStatus(doc.id);
+    pollDocumentStatus(docId);
   };
 
   const searchKb = async (query: string, opts?: KbSearchOpts): Promise<void> => {

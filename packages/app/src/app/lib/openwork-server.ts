@@ -1964,18 +1964,18 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
       }
 
       const parsed = result.text.trim() ? JSON.parse(result.text.trim()) : null;
-      return parsed as { document: import("../types").KbDocument };
+      return parsed as { documents: import("../types").KbDocument[] };
     },
 
     uploadKbText: (workspaceId: string, data: { title: string; content: string; contentType?: string }) =>
-      requestJson<{ document: import("../types").KbDocument }>(
+      requestJson<{ documents: import("../types").KbDocument[] }>(
         baseUrl,
         `/workspace/${encodeURIComponent(workspaceId)}/kb/upload`,
         { token, hostToken, method: "POST", body: data, timeoutMs: 120_000 },
       ),
 
     fetchKbUrl: (workspaceId: string, data: { url: string; title?: string }) =>
-      requestJson<{ document: import("../types").KbDocument }>(
+      requestJson<{ documents: import("../types").KbDocument[] }>(
         baseUrl,
         `/workspace/${encodeURIComponent(workspaceId)}/kb/upload`,
         { token, hostToken, method: "POST", body: data, timeoutMs: 120_000 },
@@ -1996,7 +1996,7 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
       ),
 
     reindexKbDocument: (workspaceId: string, docId: string) =>
-      requestJson<{ document: import("../types").KbDocument }>(
+      requestJson<{ ok: boolean }>(
         baseUrl,
         `/workspace/${encodeURIComponent(workspaceId)}/kb/${encodeURIComponent(docId)}/reindex`,
         { token, hostToken, method: "POST" },
