@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Secrets Vault** - Encrypted secret storage per MCP server with CRUD GUI, masking, audit log, pluggable backend interface, and multi-tenant namespace isolation baked in from day one (completed 2026-03-19)
 - [x] **Phase 2: MCP Discovery** ✓ (2026-03-19) - Unified MCP server discovery page aggregating curated, public registry, user-uploaded, and agent-generated sources with one-click install, health indicators, and trust tier badges
 - [ ] **Phase 3: Knowledge Base** - Vector knowledge base with PII-sanitized ingestion pipeline, semantic search, agent push access, and per-tenant namespace isolation
-- [x] **Phase 4: API Explorer & Agent Autonomy** - Agent-driven OpenAPI exploration, autonomous MCP server generation with approval gate, in-session management panel, and all four dedicated nav pages complete (completed 2026-03-19)
+- [ ] **Phase 4: API Explorer & Agent Autonomy** - Agent-driven OpenAPI exploration, autonomous MCP server generation with approval gate, in-session management panel, and all four dedicated nav pages complete
 
 ## Phase Details
 
@@ -79,11 +79,12 @@ Plans:
   3. Agent-initiated creation or update of tools and skills appears in the approval workflow; any agent-initiated delete requires explicit user approval before executing
   4. Static analysis runs on all agent-generated MCP server code before the approval prompt is shown, blocking registration of code containing eval, exec, or shell: true patterns
   5. All four dedicated pages (Secrets Vault, MCP Discovery, API Explorer, Knowledge Base) are accessible from the main navigation in both Desktop and Web deployment modes
-**Plans**: 2 plans
+**Plans**: 3 plans
 
 Plans:
-- [ ] 04-01-PLAN.md — APIExplorerService backend: OpenAPI spec parsing (yaml + JSON), endpoint extraction with $ref resolution, MCP server code generation (McpServer pattern), static analysis safety gate, four explorer HTTP routes, agent-generated MCP registration with vault $SECRET wiring
-- [ ] 04-02-PLAN.md — API Explorer page and approval UI: spec input (URL/paste/agent), endpoint tree/accordion display, side-by-side MCP approval modal, static analysis warnings, typed-name delete confirmation, right-side session management panel, PLAT-01 nav completion (all four pillar pages in dashboard sidebar)
+- [x] 04-01-PLAN.md — APIExplorerService backend: OpenAPI spec parsing (yaml + JSON), endpoint extraction with $ref resolution, MCP server code generation (McpServer pattern), static analysis safety gate, four explorer HTTP routes, agent-generated MCP registration with vault $SECRET wiring
+- [x] 04-02-PLAN.md — API Explorer page and approval UI: spec input (URL/paste/agent), endpoint tree/accordion display, side-by-side MCP approval modal, static analysis warnings, typed-name delete confirmation, right-side session management panel, PLAT-01 nav completion (all four pillar pages in dashboard sidebar)
+- [ ] 04-03-PLAN.md — Gap closure: Mount AgentSessionProvider in app component tree, render AgentSessionPanel, extend approve-delete route for tool/skill types
 
 ## Progress
 
@@ -96,4 +97,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | 1. Secrets Vault | 4/4 | Complete   | 2026-03-19 |
 | 2. MCP Discovery | 2/2 | Complete | 2026-03-19 |
 | 3. Knowledge Base | 2/3 | In Progress|  |
-| 4. API Explorer & Agent Autonomy | 2/2 | Complete   | 2026-03-19 |
+| 4. API Explorer & Agent Autonomy | 2/3 | In Progress |  |
