@@ -42,7 +42,7 @@ export type SecretRecord = {
 };
 
 // SecretMeta: metadata-only projection (no encrypted fields)
-export type SecretMeta = Omit<SecretRecord, "encryptedValue" | "iv" | "authTag"> & {
+export type SecretMeta = Omit<SecretRecord, "encryptedValue" | "iv" | "authTag" | "rotation"> & {
   rotation?: {
     status: "pending";
     overlapUntil: number;

@@ -79,11 +79,11 @@ function mockFetchSuccess(servers: unknown[]) {
       status: 200,
       json: () => Promise.resolve(response),
     } as Response)
-  );
+  ) as any;
 }
 
 function mockFetchError() {
-  globalThis.fetch = mock(() => Promise.reject(new Error("Network error")));
+  globalThis.fetch = mock(() => Promise.reject(new Error("Network error"))) as any;
 }
 
 function mockFetch429() {
@@ -93,7 +93,7 @@ function mockFetch429() {
       status: 429,
       json: () => Promise.resolve({ error: "rate limited" }),
     } as Response)
-  );
+  ) as any;
 }
 
 // ============================================================
@@ -171,7 +171,7 @@ describe("RegistrySource", () => {
     await src.discover("test");
 
     // fetch was called exactly once
-    expect((globalThis.fetch as ReturnType<typeof mock>).mock.calls.length).toBe(1);
+    expect((globalThis.fetch as any).mock.calls.length).toBe(1);
   });
 
   it("serves stale cache on network error (degraded mode)", async () => {
@@ -205,11 +205,11 @@ describe("RegistrySource", () => {
     expect(entries).toEqual([]);
 
     // Second call should use cache (fetch still returns 429 but shouldn't be called again)
-    const fetchCallsBefore = (globalThis.fetch as ReturnType<typeof mock>).mock.calls.length;
+    const fetchCallsBefore = (globalThis.fetch as any).mock.calls.length;
     const second = await src.discover();
     expect(second).toEqual([]);
     // fetch was NOT called again (served from backoff cache)
-    expect((globalThis.fetch as ReturnType<typeof mock>).mock.calls.length).toBe(fetchCallsBefore);
+    expect((globalThis.fetch as any).mock.calls.length).toBe(fetchCallsBefore);
   });
 
   it("filters by query string (case-insensitive)", async () => {

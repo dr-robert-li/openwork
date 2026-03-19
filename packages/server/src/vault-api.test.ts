@@ -126,6 +126,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
+    // @ts-expect-error — Bun server has stop() at runtime
     server.stop();
   } catch {
     // ignore

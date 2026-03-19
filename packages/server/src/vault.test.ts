@@ -69,9 +69,8 @@ describe("LocalVaultAdapter", () => {
     const adapter = new LocalVaultAdapter();
     const encrypted = await adapter.encrypt("secret");
     // Tamper with authTag
-    const tamperedTag = Buffer.from(encrypted.authTag, "base64")
-      .map((b) => b ^ 0xff)
-      .toString("base64");
+    // @ts-ignore — Buffer.map() returns Uint8Array in strict mode but toString("base64") works at runtime
+    const tamperedTag = Buffer.from(encrypted.authTag, "base64").map((b) => b ^ 0xff).toString("base64");
     await expect(adapter.decrypt(encrypted.encryptedValue, encrypted.iv, tamperedTag)).rejects.toThrow();
   });
 

@@ -56,7 +56,7 @@ describe("GcpSecretManagerAdapter", () => {
 
   it("encrypt delegates to GCP createSecret and addSecretVersion", async () => {
     const { GcpSecretManagerAdapter } = await import("./vault-gcp.js");
-    const adapter = new GcpSecretManagerAdapter(createMockClient as unknown as () => typeof mockSecretManagerClient);
+    const adapter = new GcpSecretManagerAdapter(createMockClient as any);
 
     const result = await adapter.encrypt("my-secret-value");
 
@@ -69,7 +69,7 @@ describe("GcpSecretManagerAdapter", () => {
 
   it("decrypt delegates to GCP accessSecretVersion and returns plaintext", async () => {
     const { GcpSecretManagerAdapter } = await import("./vault-gcp.js");
-    const adapter = new GcpSecretManagerAdapter(createMockClient as unknown as () => typeof mockSecretManagerClient);
+    const adapter = new GcpSecretManagerAdapter(createMockClient as any);
 
     const plaintext = await adapter.decrypt(
       "projects/my-project/secrets/test-secret/versions/1",
@@ -83,7 +83,7 @@ describe("GcpSecretManagerAdapter", () => {
 
   it("implements VaultAdapter interface (encrypt/decrypt methods)", async () => {
     const { GcpSecretManagerAdapter } = await import("./vault-gcp.js");
-    const adapter = new GcpSecretManagerAdapter(createMockClient as unknown as () => typeof mockSecretManagerClient);
+    const adapter = new GcpSecretManagerAdapter(createMockClient as any);
 
     expect(typeof adapter.encrypt).toBe("function");
     expect(typeof adapter.decrypt).toBe("function");
@@ -94,7 +94,7 @@ describe("GcpSecretManagerAdapter", () => {
     // Note: The actual createVaultAdapter does a dynamic import, so we just verify
     // that GcpSecretManagerAdapter can be instantiated and is a VaultAdapter
     const { GcpSecretManagerAdapter } = await import("./vault-gcp.js");
-    const adapter = new GcpSecretManagerAdapter(createMockClient as unknown as () => typeof mockSecretManagerClient);
+    const adapter = new GcpSecretManagerAdapter(createMockClient as any);
 
     // Verify it matches the VaultAdapter interface
     const encrypted = await adapter.encrypt("test");
