@@ -137,6 +137,8 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { createSessionStore } from "./context/session";
 import { createExtensionsStore } from "./context/extensions";
+import { AgentSessionProvider } from "./context/agent-session";
+import AgentSessionPanel from "./components/agent-session-panel";
 import { useGlobalSync } from "./context/global-sync";
 import { createWorkspaceStore } from "./context/workspace";
 import {
@@ -6901,27 +6903,42 @@ export default function App() {
 
   return (
     <>
-      <Switch>
-        <Match when={currentView() === "proto"}>
-          <Switch>
-            <Match when={isProtoV1Ux()}>
-              <ProtoV1UxView />
-            </Match>
-            <Match when={true}>
-              <ProtoWorkspacesView />
-            </Match>
-          </Switch>
-        </Match>
-        <Match when={currentView() === "onboarding"}>
-          <OnboardingView {...onboardingProps()} />
-        </Match>
-        <Match when={currentView() === "session"}>
-          <SessionView {...sessionProps()} />
-        </Match>
-        <Match when={true}>
-          <DashboardView {...dashboardProps()} />
-        </Match>
-      </Switch>
+      <AgentSessionProvider
+        approveDeleteFn={async (params) => {
+          const client = openworkServerClient();
+          const wsId = openworkServerWorkspaceId();
+          if (!client || !wsId) return { deleted: false };
+          return client.approveDelete(wsId, params);
+        }}
+      >
+        <Switch>
+          <Match when={currentView() === "proto"}>
+            <Switch>
+              <Match when={isProtoV1Ux()}>
+                <ProtoV1UxView />
+              </Match>
+              <Match when={true}>
+                <ProtoWorkspacesView />
+              </Match>
+            </Switch>
+          </Match>
+          <Match when={currentView() === "onboarding"}>
+            <OnboardingView {...onboardingProps()} />
+          </Match>
+          <Match when={currentView() === "session"}>
+            <SessionView {...sessionProps()} />
+          </Match>
+          <Match when={true}>
+            <DashboardView {...dashboardProps()} />
+          </Match>
+        </Switch>
+        <AgentSessionPanel
+          onNavigateTo={(tab) => {
+            setView("dashboard");
+            goToDashboard(tab);
+          }}
+        />
+      </AgentSessionProvider>
 
       <WorkspaceSwitchOverlay
         open={workspaceSwitchOpen()}
