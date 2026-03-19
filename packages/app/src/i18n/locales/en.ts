@@ -962,4 +962,23 @@ export default {
   "kb.docs.agentSource": "Agent",
   "kb.docs.userSource": "User",
   "kb.errors.forbidden": "You do not have permission to access the Knowledge Base.",
+
+  // ==================== API Explorer ====================
+  "apiExplorer.title": "API Explorer",
+  "apiExplorer.loadSpec": "Load Spec",
+  "apiExplorer.urlPlaceholder": "Enter OpenAPI spec URL...",
+  "apiExplorer.pasteSpec": "Paste Raw Spec",
+  "apiExplorer.pasteSpecPlaceholder": "Paste OpenAPI JSON or YAML here...",
+  "apiExplorer.generateMcp": "Generate MCP Server",
+  "apiExplorer.loading": "Loading spec...",
+  "apiExplorer.generating": "Generating MCP server...",
+  "apiExplorer.noEndpoints": "No endpoints found in this spec.",
+  "apiExplorer.errorLoad": "Failed to load spec. Check the URL or content and try again.",
+  "apiExplorer.errorGenerate": "Failed to generate MCP server.",
+  "apiExplorer.paramName": "Name",
+  "apiExplorer.paramType": "Type",
+  "apiExplorer.paramRequired": "Required",
+  "apiExplorer.paramDescription": "Description",
+  "apiExplorer.agentNote": "Agents can also explore APIs during sessions",
+  "apiExplorer.errors.forbidden": "You do not have permission to use the API Explorer.",
 } as const;

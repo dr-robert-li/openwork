@@ -2009,6 +2009,38 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
         { token, hostToken },
       ),
 
+    // ============================================================
+    // Explorer methods
+    // ============================================================
+
+    parseSpec: (workspaceId: string, params: { url?: string; raw?: string }) =>
+      requestJson<{ info: { title: string; version: string; description?: string }; endpoints: Array<{ path: string; method: string; summary: string; parameters: Array<{ name: string; in: string; required?: boolean; schema?: unknown; description?: string }>; requestBody?: unknown; responses: Record<string, unknown> }> }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/explorer/parse-spec`,
+        { token, hostToken, method: "POST", body: params },
+      ),
+
+    generateMcp: (workspaceId: string, params: { specUrl?: string; specRaw?: string; apiName?: string }) =>
+      requestJson<{ code: string; toolMappings: Array<{ toolName: string; description: string; endpointPath: string; method: string }>; analysis: { safe: boolean; warnings: Array<{ line: number; pattern: string; snippet: string }> }; serverName: string }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/explorer/generate-mcp`,
+        { token, hostToken, method: "POST", body: params },
+      ),
+
+    registerAgentMcp: (workspaceId: string, params: { serverName: string; code: string; toolMappings: Array<{ toolName: string; description: string; endpointPath: string; method: string }>; envVars?: Record<string, string> }) =>
+      requestJson<{ registered: boolean; serverName: string }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/explorer/register-agent-mcp`,
+        { token, hostToken, method: "POST", body: params },
+      ),
+
+    approveDelete: (workspaceId: string, params: { artifactType: string; artifactName: string; confirmName: string }) =>
+      requestJson<{ deleted: boolean }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/explorer/approve-delete`,
+        { token, hostToken, method: "POST", body: params },
+      ),
+
     searchKb: (workspaceId: string, params: { query: string; limit?: number; filter?: Record<string, unknown> }) =>
       requestJson<{ results: import("../types").KbSearchResult[] }>(
         baseUrl,
