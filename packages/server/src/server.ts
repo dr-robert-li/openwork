@@ -4284,6 +4284,222 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
     return jsonResponse({ results });
   });
 
+  // ============================================================
+  // API Explorer endpoints (Phase 4)
+  // ============================================================
+
+  // POST /workspace/:id/explorer/parse-spec (API-01, API-02)
+  // Parses an OpenAPI 3.x spec from a URL or raw JSON/YAML string.
+  // Returns the endpoint tree (info + endpoints) without rawSpec (too large).
+  addRoute(routes, "POST", "/workspace/:id/explorer/parse-spec", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+    const url = typeof body.url === "string" ? body.url.trim() : undefined;
+    const raw = typeof body.raw === "string" ? body.raw : undefined;
+    if (!url && !raw) {
+      throw new ApiError(400, "invalid_payload", "url or raw is required");
+    }
+    const { parseOpenApiSpec } = await import("./explorer.js");
+    let parsed;
+    try {
+      parsed = await parseOpenApiSpec({ url, raw });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const isInputError = message.includes("missing required") || message.includes("failed to parse") || message.includes("non-object");
+      throw new ApiError(isInputError ? 422 : 400, "spec_parse_failed", message);
+    }
+    return jsonResponse({ info: parsed.info, endpoints: parsed.endpoints });
+  });
+
+  // POST /workspace/:id/explorer/generate-mcp (API-03, API-07)
+  // Parses the spec, generates TypeScript MCP code, and runs static analysis.
+  // Includes concurrency guard: 409 if approval for mcp.agent.generate is already pending.
+  addRoute(routes, "POST", "/workspace/:id/explorer/generate-mcp", "client", async (ctx) => {
+    requireClientScope(ctx, "collaborator");
+    await resolveWorkspace(config, ctx.params.id);
+
+    // Concurrency guard: only one generation approval at a time
+    const pending = ctx.approvals.list();
+    const alreadyPending = pending.some(
+      (req) => typeof req.action === "string" && req.action.includes("mcp.agent.generate")
+    );
+    if (alreadyPending) {
+      throw new ApiError(409, "generation_pending", "A generation approval is already pending");
+    }
+
+    const body = await readJsonBody(ctx.request);
+    const specUrl = typeof body.specUrl === "string" ? body.specUrl.trim() : undefined;
+    const specRaw = typeof body.specRaw === "string" ? body.specRaw : undefined;
+    const apiName = typeof body.apiName === "string" ? body.apiName.trim() : undefined;
+    const baseUrl = typeof body.baseUrl === "string" ? body.baseUrl.trim() : undefined;
+
+    if (!specUrl && !specRaw) {
+      throw new ApiError(400, "invalid_payload", "specUrl or specRaw is required");
+    }
+
+    const { parseOpenApiSpec } = await import("./explorer.js");
+    const { generateMcpCode } = await import("./mcp-generator.js");
+    const { analyzeGeneratedCode } = await import("./static-analysis.js");
+
+    let parsed;
+    try {
+      parsed = await parseOpenApiSpec({ url: specUrl, raw: specRaw });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new ApiError(422, "spec_parse_failed", message);
+    }
+
+    const generated = generateMcpCode(parsed, { apiName, baseUrl });
+    const analysis = analyzeGeneratedCode(generated.code);
+
+    return jsonResponse({
+      code: generated.code,
+      toolMappings: generated.toolMappings,
+      analysis,
+      serverName: generated.serverName,
+    });
+  });
+
+  // POST /workspace/:id/explorer/register-agent-mcp (API-03, API-04)
+  // Writes generated MCP server file, updates agent-mcp-servers.json, and calls addMcp().
+  addRoute(routes, "POST", "/workspace/:id/explorer/register-agent-mcp", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+
+    const serverName = typeof body.serverName === "string" ? body.serverName.trim() : "";
+    const code = typeof body.code === "string" ? body.code : "";
+    const toolMappings = Array.isArray(body.toolMappings) ? body.toolMappings : [];
+    const envVars = body.envVars && typeof body.envVars === "object" && !Array.isArray(body.envVars)
+      ? (body.envVars as Record<string, string>)
+      : {};
+
+    if (!serverName) {
+      throw new ApiError(400, "invalid_payload", "serverName is required");
+    }
+    if (!code) {
+      throw new ApiError(400, "invalid_payload", "code is required");
+    }
+
+    const dataDir = process.env.OPENWORK_DATA_DIR?.trim() || join(homedir(), ".openwork");
+    const agentGeneratedDir = join(dataDir, "agent-generated", serverName);
+    const filePath = join(agentGeneratedDir, "index.ts");
+    const catalogPath = join(dataDir, "agent-mcp-servers.json");
+
+    // Write generated code to disk
+    await ensureDir(agentGeneratedDir);
+    await writeFile(filePath, code, "utf8");
+
+    // Update agent-mcp-servers.json
+    let catalog: Array<Record<string, unknown>> = [];
+    try {
+      const existing = await readFile(catalogPath, "utf8");
+      catalog = JSON.parse(existing);
+      if (!Array.isArray(catalog)) catalog = [];
+    } catch {
+      catalog = [];
+    }
+
+    const entry: Record<string, unknown> = {
+      id: serverName,
+      name: serverName,
+      description: `Agent-generated MCP server (${toolMappings.length} tools)`,
+      trustTier: "agent",
+      source: "agent",
+      transportType: "local",
+      localCommand: ["bun", "run", filePath],
+      requiresAuth: Object.keys(envVars).length > 0,
+      tools: toolMappings.map((t: Record<string, unknown>) => ({
+        name: t.toolName,
+        description: t.description,
+      })),
+    };
+
+    const existingIdx = catalog.findIndex((e) => (e as Record<string, unknown>).name === serverName);
+    if (existingIdx !== -1) {
+      catalog[existingIdx] = entry;
+    } else {
+      catalog.push(entry);
+    }
+    await writeFile(catalogPath, JSON.stringify(catalog, null, 2) + "\n", "utf8");
+
+    // Register with opencode.json via addMcp()
+    const { addMcp: addMcpFn } = await import("./mcp.js");
+    await addMcpFn(workspace.path, serverName, {
+      type: "local",
+      command: ["bun", "run", filePath],
+    });
+
+    // Wire env vars as vault secrets if provided
+    if (Object.keys(envVars).length > 0) {
+      const { SecretsService: SecretsServiceClass, createVaultAdapter } = await import("./vault.js");
+      const adapter = await createVaultAdapter();
+      const secretsService = new SecretsServiceClass(workspace.id, adapter);
+      for (const [key, value] of Object.entries(envVars)) {
+        await secretsService.createSecret(serverName, key, value);
+      }
+    }
+
+    return jsonResponse({ registered: true, serverName });
+  });
+
+  // POST /workspace/:id/explorer/approve-delete (API-05)
+  // Deletes an agent-generated artifact (mcp, tool, skill) after typed name confirmation.
+  addRoute(routes, "POST", "/workspace/:id/explorer/approve-delete", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "collaborator");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const body = await readJsonBody(ctx.request);
+
+    const artifactType = typeof body.artifactType === "string" ? body.artifactType : "";
+    const artifactName = typeof body.artifactName === "string" ? body.artifactName.trim() : "";
+    const confirmName = typeof body.confirmName === "string" ? body.confirmName.trim() : "";
+
+    if (!artifactType || !artifactName) {
+      throw new ApiError(400, "invalid_payload", "artifactType and artifactName are required");
+    }
+
+    // Typed confirmation guard
+    if (confirmName !== artifactName) {
+      throw new ApiError(400, "confirmation_mismatch", "confirmName must exactly match artifactName");
+    }
+
+    if (artifactType === "mcp") {
+      const dataDir = process.env.OPENWORK_DATA_DIR?.trim() || join(homedir(), ".openwork");
+      const catalogPath = join(dataDir, "agent-mcp-servers.json");
+      const agentGeneratedDir = join(dataDir, "agent-generated", artifactName);
+
+      // Remove from opencode.json
+      const { removeMcp } = await import("./mcp.js");
+      await removeMcp(workspace.path, artifactName);
+
+      // Remove from agent-mcp-servers.json
+      try {
+        const existing = await readFile(catalogPath, "utf8");
+        let catalog = JSON.parse(existing) as Array<Record<string, unknown>>;
+        if (Array.isArray(catalog)) {
+          catalog = catalog.filter((e) => e.name !== artifactName);
+          await writeFile(catalogPath, JSON.stringify(catalog, null, 2) + "\n", "utf8");
+        }
+      } catch {
+        // Catalog may not exist yet — ignore
+      }
+
+      // Delete generated file directory
+      try {
+        await rm(agentGeneratedDir, { recursive: true, force: true });
+      } catch {
+        // Directory may not exist — ignore
+      }
+    } else {
+      throw new ApiError(400, "invalid_artifact_type", `Unsupported artifactType: ${artifactType}`);
+    }
+
+    return jsonResponse({ deleted: true });
+  });
+
   return routes;
 }
 
