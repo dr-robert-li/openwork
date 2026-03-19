@@ -49,6 +49,8 @@ type VaultContextValue = {
   deleteSecret: (secretId: string) => Promise<void>;
   revealSecret: (secretId: string) => Promise<string>;
   rotateSecret: (secretId: string, data: { newValue: string; overlapMinutes?: number }) => Promise<SecretMeta>;
+  completeRotation: (secretId: string) => Promise<SecretMeta>;
+  cancelRotation: (secretId: string) => Promise<SecretMeta>;
   testVaultConnection: (mcpServerName: string) => Promise<{ ok: boolean; error?: string }>;
   fetchSecretAudit: (secretId: string) => Promise<OpenworkAuditEntry[]>;
 };
@@ -125,6 +127,18 @@ export function VaultProvider(
     return meta;
   };
 
+  const completeRotation = async (secretId: string) => {
+    const meta = await props.client.completeRotation(props.workspaceId, secretId);
+    await fetchSecrets();
+    return meta;
+  };
+
+  const cancelRotation = async (secretId: string) => {
+    const meta = await props.client.cancelRotation(props.workspaceId, secretId);
+    await fetchSecrets();
+    return meta;
+  };
+
   const testVaultConnection = async (mcpServerName: string) => {
     return props.client.testVaultConnection(props.workspaceId, { mcpServerName });
   };
@@ -144,6 +158,8 @@ export function VaultProvider(
     deleteSecret,
     revealSecret,
     rotateSecret,
+    completeRotation,
+    cancelRotation,
     testVaultConnection,
     fetchSecretAudit,
   };

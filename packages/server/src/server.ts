@@ -3973,6 +3973,32 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
     return jsonResponse(meta);
   });
 
+  // POST /workspace/:id/vault/:secretId/complete-rotation — complete rotation early (owner only)
+  addRoute(routes, "POST", "/workspace/:id/vault/:secretId/complete-rotation", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const secretId = ctx.params.secretId;
+    const actor = ctx.actor ?? { type: "remote" as const };
+
+    const service = await getSecretsService(workspace.id);
+    const meta = await service.completeRotation(secretId, workspace.id, actor);
+    return jsonResponse(meta);
+  });
+
+  // POST /workspace/:id/vault/:secretId/cancel-rotation — cancel pending rotation (owner only)
+  addRoute(routes, "POST", "/workspace/:id/vault/:secretId/cancel-rotation", "client", async (ctx) => {
+    ensureWritable(config);
+    requireClientScope(ctx, "owner");
+    const workspace = await resolveWorkspace(config, ctx.params.id);
+    const secretId = ctx.params.secretId;
+    const actor = ctx.actor ?? { type: "remote" as const };
+
+    const service = await getSecretsService(workspace.id);
+    const meta = await service.cancelRotation(secretId, workspace.id, actor);
+    return jsonResponse(meta);
+  });
+
   return routes;
 }
 

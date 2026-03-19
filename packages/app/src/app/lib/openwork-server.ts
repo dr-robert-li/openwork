@@ -1883,6 +1883,20 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
         { token, hostToken, method: "POST", body: data },
       ),
 
+    completeRotation: (workspaceId: string, secretId: string) =>
+      requestJson<SecretMeta>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault/${encodeURIComponent(secretId)}/complete-rotation`,
+        { token, hostToken, method: "POST" },
+      ),
+
+    cancelRotation: (workspaceId: string, secretId: string) =>
+      requestJson<SecretMeta>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/vault/${encodeURIComponent(secretId)}/cancel-rotation`,
+        { token, hostToken, method: "POST" },
+      ),
+
     listVaultAudit: (workspaceId: string, params?: { secretId?: string; offset?: number; limit?: number }) => {
       const search = new URLSearchParams();
       if (params?.secretId) search.set("secretId", params.secretId);

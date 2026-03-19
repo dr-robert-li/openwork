@@ -11,6 +11,7 @@ import {
   Key,
   Loader2,
   Plus,
+  RotateCw,
   Upload,
 } from "lucide-solid";
 import type { SecretMeta, SecretType, OpenworkServerClient } from "../lib/openwork-server";
@@ -19,6 +20,7 @@ import { t } from "../../i18n";
 import { VaultProvider, useVault } from "../context/vault";
 import SecretRow from "../components/secret-row";
 import BulkPasteModal from "../components/bulk-paste-modal";
+import RotateSecretModal, { type RotateTarget } from "../components/rotate-secret-modal";
 
 // ============================================================
 // Types
@@ -49,6 +51,11 @@ function VaultPageInner(props: VaultPageProps) {
   const [sortDir, setSortDir] = createSignal<SortDir>("desc");
   const [bulkPasteOpen, setBulkPasteOpen] = createSignal(false);
   const [addRow, setAddRow] = createSignal(false);
+
+  // Multi-select state for bulk rotate
+  const [selectedIds, setSelectedIds] = createSignal<Set<string>>(new Set());
+  const [rotateModalOpen, setRotateModalOpen] = createSignal(false);
+  const [rotateTargets, setRotateTargets] = createSignal<RotateTarget[]>([]);
 
   // New row inline state
   const [newKeyName, setNewKeyName] = createSignal("");
@@ -115,14 +122,36 @@ function VaultPageInner(props: VaultPageProps) {
     }
   };
 
-  const handleRotate = async (secretId: string) => {
-    const newVal = prompt("Enter new secret value for rotation:");
-    if (!newVal) return;
-    try {
-      await vault.rotateSecret(secretId, { newValue: newVal });
-    } catch {
-      // ignore
-    }
+  const handleRotate = (secretId: string) => {
+    const secret = vault.state.secrets.find((s) => s.id === secretId);
+    if (!secret) return;
+    setRotateTargets([{ secretId: secret.id, keyName: secret.keyName, mcpServerName: secret.mcpServerName }]);
+    setRotateModalOpen(true);
+  };
+
+  const handleBulkRotate = () => {
+    const ids = selectedIds();
+    const targets: RotateTarget[] = vault.state.secrets
+      .filter((s) => ids.has(s.id))
+      .map((s) => ({ secretId: s.id, keyName: s.keyName, mcpServerName: s.mcpServerName }));
+    if (targets.length === 0) return;
+    setRotateTargets(targets);
+    setRotateModalOpen(true);
+  };
+
+  const handleRotateComplete = () => {
+    setRotateModalOpen(false);
+    setRotateTargets([]);
+    setSelectedIds(new Set<string>());
+  };
+
+  const handleSelectSecret = (secretId: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(secretId);
+      else next.delete(secretId);
+      return next;
+    });
   };
 
   const handleSaveNewRow = async () => {
@@ -189,6 +218,15 @@ function VaultPageInner(props: VaultPageProps) {
         </div>
         <div class="flex items-center gap-2">
           <Show when={props.userScope === "owner"}>
+            <Show when={selectedIds().size > 0}>
+              <button
+                class="flex items-center gap-1 px-2 py-1 text-xs rounded-lg bg-blue-9 text-white hover:bg-blue-10 transition-colors"
+                onClick={handleBulkRotate}
+              >
+                <RotateCw size={12} />
+                {tr("vault.rotation.rotate_selected")} ({selectedIds().size})
+              </button>
+            </Show>
             <button
               class="flex items-center gap-1 px-2 py-1 text-xs rounded-lg border border-gray-6 text-gray-11 hover:bg-gray-3 transition-colors"
               onClick={() => setBulkPasteOpen(true)}
@@ -256,7 +294,7 @@ function VaultPageInner(props: VaultPageProps) {
         <table class="w-full bg-gray-1">
           <thead class="sticky top-0 bg-gray-2 border-b border-gray-6 z-10">
             <tr>
-              <th class="py-1 px-2 w-6" />
+              <th class="py-1 px-2 w-10" />
               <th class={thClass} onClick={() => handleSort("keyName")}>
                 {tr("vault.columns.key_name")}{sortIcon("keyName")}
               </th>
@@ -360,6 +398,8 @@ function VaultPageInner(props: VaultPageProps) {
                   userTokenHash={props.userTokenHash}
                   userScope={props.userScope}
                   language={props.language}
+                  selected={selectedIds().has(secret.id)}
+                  onSelect={props.userScope === "owner" ? handleSelectSecret : undefined}
                   onDelete={handleDelete}
                   onRotate={handleRotate}
                 />
@@ -389,6 +429,15 @@ function VaultPageInner(props: VaultPageProps) {
         onClose={() => setBulkPasteOpen(false)}
         onConfirm={handleBulkConfirm}
         mcpServers={serverNames()}
+        language={props.language}
+      />
+
+      {/* Rotate secret modal (single or bulk) */}
+      <RotateSecretModal
+        open={rotateModalOpen()}
+        targets={rotateTargets()}
+        onClose={() => { setRotateModalOpen(false); setRotateTargets([]); }}
+        onComplete={handleRotateComplete}
         language={props.language}
       />
     </div>

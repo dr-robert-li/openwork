@@ -5,6 +5,7 @@ import {
   onCleanup,
 } from "solid-js";
 import {
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Eye,
@@ -12,6 +13,7 @@ import {
   Loader2,
   RotateCw,
   Trash2,
+  XCircle,
 } from "lucide-solid";
 import type { SecretMeta, OpenworkAuditEntry } from "../lib/openwork-server";
 import type { Language } from "../../i18n";
@@ -27,9 +29,13 @@ type SecretRowProps = {
   userTokenHash?: string;
   userScope: "owner" | "collaborator" | "viewer";
   language: Language;
+  selected?: boolean;
+  onSelect?: (secretId: string, checked: boolean) => void;
   onRevealChange?: (secretId: string, value: string | null) => void;
   onDelete: (secretId: string) => void;
   onRotate: (secretId: string) => void;
+  onCompleteRotation?: (secretId: string) => void;
+  onCancelRotation?: (secretId: string) => void;
 };
 
 // ============================================================
@@ -77,6 +83,7 @@ export default function SecretRow(props: SecretRowProps) {
 
   // Cache per-secret audit entries to avoid refetching
   const [auditCache] = createSignal(new Map<string, OpenworkAuditEntry[]>());
+  const [rotationActionBusy, setRotationActionBusy] = createSignal(false);
 
   // Reset revealed value on cleanup (navigation away)
   onCleanup(() => {
@@ -94,6 +101,36 @@ export default function SecretRow(props: SecretRowProps) {
 
   const canDelete = () => props.userScope === "owner";
   const canRotate = () => props.userScope === "owner";
+
+  const hasPendingRotation = () => props.secret.rotation?.status === "pending";
+  const overlapExpired = () => {
+    const rot = props.secret.rotation;
+    return rot !== undefined && rot.overlapUntil < Date.now();
+  };
+
+  const handleCompleteRotation = async () => {
+    setRotationActionBusy(true);
+    try {
+      await vault.completeRotation(props.secret.id);
+      props.onCompleteRotation?.(props.secret.id);
+    } catch {
+      // ignore
+    } finally {
+      setRotationActionBusy(false);
+    }
+  };
+
+  const handleCancelRotation = async () => {
+    setRotationActionBusy(true);
+    try {
+      await vault.cancelRotation(props.secret.id);
+      props.onCancelRotation?.(props.secret.id);
+    } catch {
+      // ignore
+    } finally {
+      setRotationActionBusy(false);
+    }
+  };
 
   const handleToggleReveal = async () => {
     if (revealedValue() !== null) {
@@ -139,28 +176,55 @@ export default function SecretRow(props: SecretRowProps) {
     }
   };
 
-  const rowBg = () => expiryClass(props.secret.expiresAt);
+  const rowBg = () => {
+    if (hasPendingRotation()) return "";
+    return expiryClass(props.secret.expiresAt);
+  };
 
   return (
     <>
       {/* Main row */}
       <tr class={`border-b border-gray-6 hover:bg-gray-3 ${rowBg()} transition-colors`}>
-        {/* Expand chevron */}
-        <td class="py-1 px-2 w-6">
-          <button
-            class="text-gray-9 hover:text-gray-12 transition-colors"
-            onClick={handleExpandToggle}
-            title={expanded() ? tr("vault.history.collapse") : tr("vault.history.expand")}
-          >
-            <Show when={expanded()} fallback={<ChevronRight size={14} />}>
-              <ChevronDown size={14} />
+        {/* Expand chevron + checkbox column */}
+        <td class="py-1 px-2 w-10">
+          <div class="flex items-center gap-1">
+            <Show when={props.onSelect}>
+              <input
+                type="checkbox"
+                class="h-3 w-3 rounded border border-gray-7 accent-dls-accent cursor-pointer"
+                checked={props.selected ?? false}
+                onChange={(e) => props.onSelect?.(props.secret.id, e.currentTarget.checked)}
+              />
             </Show>
-          </button>
+            <button
+              class="text-gray-9 hover:text-gray-12 transition-colors"
+              onClick={handleExpandToggle}
+              title={expanded() ? tr("vault.history.collapse") : tr("vault.history.expand")}
+            >
+              <Show when={expanded()} fallback={<ChevronRight size={14} />}>
+                <ChevronDown size={14} />
+              </Show>
+            </button>
+          </div>
         </td>
 
         {/* Key name */}
         <td class="py-1 px-2 font-mono text-xs text-gray-12 max-w-[180px] truncate">
           {props.secret.keyName}
+          <Show when={hasPendingRotation()}>
+            <Show
+              when={overlapExpired()}
+              fallback={
+                <span class="ml-1 px-1 py-0.5 text-[10px] rounded bg-blue-3 text-blue-11 font-medium">
+                  {tr("vault.rotation.pending")}
+                </span>
+              }
+            >
+              <span class="ml-1 px-1 py-0.5 text-[10px] rounded bg-yellow-3 text-yellow-11 font-medium">
+                {tr("vault.rotation.expired")}
+              </span>
+            </Show>
+          </Show>
         </td>
 
         {/* MCP server */}
@@ -209,7 +273,7 @@ export default function SecretRow(props: SecretRowProps) {
         {/* Actions */}
         <td class="py-1 px-2">
           <div class="flex items-center gap-1">
-            <Show when={canRotate()}>
+            <Show when={canRotate() && !hasPendingRotation()}>
               <button
                 class="text-gray-9 hover:text-blue-11 transition-colors"
                 onClick={() => props.onRotate(props.secret.id)}
@@ -230,6 +294,62 @@ export default function SecretRow(props: SecretRowProps) {
           </div>
         </td>
       </tr>
+
+      {/* Split-row display during active rotation */}
+      <Show when={hasPendingRotation()}>
+        <tr class="border-b border-gray-6 bg-gray-3/50">
+          <td colSpan={7} class="py-0 px-0">
+            <div class="border-l-4 border-blue-6 mx-0">
+              {/* Old credential row (grayed out) */}
+              <div class="flex items-center gap-2 px-4 py-1.5 bg-gray-3 text-gray-9 border-b border-gray-5">
+                <span class="text-[10px] font-medium uppercase tracking-wide text-gray-8 w-16 flex-shrink-0">
+                  {tr("vault.rotation.old_credential")}
+                </span>
+                <span class="font-mono text-xs text-gray-9">**********</span>
+                <span class="text-[10px] text-gray-8 italic">({tr("vault.rotation.deactivating_after_overlap")})</span>
+              </div>
+              {/* New credential row (highlighted) */}
+              <div class="flex items-center gap-2 px-4 py-1.5 bg-green-3">
+                <span class="text-[10px] font-medium uppercase tracking-wide text-green-10 w-16 flex-shrink-0">
+                  {tr("vault.rotation.new_credential")}
+                </span>
+                <span class="font-mono text-xs text-green-11">**********</span>
+                <Show when={props.secret.rotation}>
+                  {(rot) => (
+                    <span class="text-[10px] text-green-10">
+                      {tr("vault.rotation.overlap_until")}: {formatDate(rot().overlapUntil)}
+                    </span>
+                  )}
+                </Show>
+                {/* Complete / Cancel actions */}
+                <div class="ml-auto flex items-center gap-1.5">
+                  <Show when={rotationActionBusy()}>
+                    <Loader2 size={11} class="animate-spin text-green-10" />
+                  </Show>
+                  <Show when={!rotationActionBusy()}>
+                    <button
+                      class="flex items-center gap-1 px-2 py-0.5 text-[10px] rounded bg-green-9 text-white hover:bg-green-10 transition-colors font-medium"
+                      onClick={handleCompleteRotation}
+                      title={tr("vault.rotation.complete")}
+                    >
+                      <CheckCircle2 size={10} />
+                      {tr("vault.rotation.complete")}
+                    </button>
+                    <button
+                      class="flex items-center gap-1 px-2 py-0.5 text-[10px] rounded border border-gray-6 text-gray-10 hover:bg-gray-4 transition-colors"
+                      onClick={handleCancelRotation}
+                      title={tr("vault.rotation.cancel")}
+                    >
+                      <XCircle size={10} />
+                      {tr("vault.rotation.cancel")}
+                    </button>
+                  </Show>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </Show>
 
       {/* Expanded audit sub-table */}
       <Show when={expanded()}>
