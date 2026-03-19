@@ -62,11 +62,11 @@ Plans:
   3. User can run a semantic search query and receive ranked results drawn from the knowledge base
   4. Agents can push content into the knowledge base through the session interface, with PII sanitization enforced automatically
   5. At session start, an agent can automatically retrieve relevant knowledge base content — and a second tenant's documents are never retrievable by the first tenant's queries
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 03-01: EmbedService pipeline — PiiSanitizer module (full-doc sanitize before chunk), LanceDB VectorBackend, per-tenant namespace isolation, semantic deduplication, chunking and embedding with @huggingface/transformers (all-MiniLM-L6-v2), agent-push endpoint
-- [ ] 03-02: Knowledge Base page — document upload UI (PDF/MD/TXT), ingestion progress with chunk count and redaction count, semantic search interface, session-start auto-retrieval integration
+- [ ] 03-01-PLAN.md — KB backend pipeline: KbService metadata store, PII sanitization (full-doc before chunk), EmbedService (all-MiniLM-L6-v2), KbVectorStore (LanceDB table-per-workspace), KbIngestService orchestrator, semantic deduplication, nine KB endpoints in server.ts, agent-push endpoint, session-start retrieval endpoint
+- [ ] 03-02-PLAN.md — Knowledge Base page: split-panel layout (docs table + search), four upload methods (drag-drop, file picker, paste, URL), inline ingestion progress, PII redaction badge + expandable report, semantic search with filters, chunk viewer with redaction highlights, dashboard tab, session-start auto-retrieval client wiring
 
 ### Phase 4: API Explorer & Agent Autonomy
 **Goal**: Agents can autonomously explore any API via OpenAPI spec, generate an MCP server wrapper, and register it through an approval gate — and all four platform pillars are accessible from dedicated nav pages
