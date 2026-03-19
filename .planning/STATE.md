@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 01-secrets-vault/01-02-PLAN.md
-last_updated: "2026-03-19T01:18:47.981Z"
+stopped_at: Completed 01-secrets-vault/01-03-PLAN.md
+last_updated: "2026-03-19T01:27:05.686Z"
 last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
   percent: 33
 ---
 
@@ -52,6 +52,7 @@ Progress: [███░░░░░░░] 33%
 *Updated after each plan completion*
 | Phase 01-secrets-vault P02 | 90 | 2 tasks | 11 files |
 | Phase 01-secrets-vault P02 | 90min | 3 tasks | 11 files |
+| Phase 01-secrets-vault P03 | 5 | 1 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,8 @@ Recent decisions affecting current work:
 - [Phase 01-secrets-vault]: Ephemeral reveal pattern: eye icon holds plaintext in createSignal only, never in reactive store, cleared on onCleanup
 - [Phase 01-secrets-vault]: $SECRET auto-wiring happens server-side on POST /vault — injects env var reference into MCP server config automatically
 - [Phase 01-secrets-vault]: scopeForToken() legacy fallback: if config.token matches request token returns 'collaborator' — tests must not set config.token to owner token
+- [Phase 01-secrets-vault]: Connection test uses testVaultConnection(mcpServerName) with existing server connection config — not injecting new credential value into live test; consistent with Plan 02 API design
+- [Phase 01-secrets-vault]: completeRotation/cancelRotation server endpoints added in Plan 03 — SecretsService methods existed from Plan 01 but were never wired to HTTP routes
 
 ### Pending Todos
 
@@ -84,6 +87,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-19T01:18:47.978Z
-Stopped at: Completed 01-secrets-vault/01-02-PLAN.md
+Last session: 2026-03-19T01:27:05.684Z
+Stopped at: Completed 01-secrets-vault/01-03-PLAN.md
 Resume file: None
