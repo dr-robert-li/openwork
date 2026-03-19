@@ -79,11 +79,11 @@ Plans:
   3. Agent-initiated creation or update of tools and skills appears in the approval workflow; any agent-initiated delete requires explicit user approval before executing
   4. Static analysis runs on all agent-generated MCP server code before the approval prompt is shown, blocking registration of code containing eval, exec, or shell: true patterns
   5. All four dedicated pages (Secrets Vault, MCP Discovery, API Explorer, Knowledge Base) are accessible from the main navigation in both Desktop and Web deployment modes
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 04-01: APIExplorerService and agent pipeline — OpenAPI spec fetch and parse (openapi-typescript + openapi-fetch), APIExplorerAgent structured prompt for TypeScript MCP wrapper generation, static analysis gate (eval/exec/shell patterns), $SECRET: vault reference injection for generated server env vars
-- [ ] 04-02: API Explorer page and approval UI — endpoint map display, agent-trigger flow, code-diff approval modal, tool/skill creation workflow, right-side management panel (apps, tools, MCP servers in-session), all four nav entries wired up
+- [ ] 04-01-PLAN.md — APIExplorerService backend: OpenAPI spec parsing (yaml + JSON), endpoint extraction with $ref resolution, MCP server code generation (McpServer pattern), static analysis safety gate, four explorer HTTP routes, agent-generated MCP registration with vault $SECRET wiring
+- [ ] 04-02-PLAN.md — API Explorer page and approval UI: spec input (URL/paste/agent), endpoint tree/accordion display, side-by-side MCP approval modal, static analysis warnings, typed-name delete confirmation, right-side session management panel, PLAT-01 nav completion (all four pillar pages in dashboard sidebar)
 
 ## Progress
 
