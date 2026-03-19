@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 03-knowledge-base-01-PLAN.md
-last_updated: "2026-03-19T06:05:46.340Z"
+stopped_at: Completed 03-knowledge-base-02-PLAN.md
+last_updated: "2026-03-19T06:22:58.565Z"
 last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
   percent: 33
 ---
 
@@ -57,6 +57,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 02-mcp-discovery P01 | 5min | 2 tasks | 7 files |
 | Phase 02-mcp-discovery P02 | 15 | 3 tasks | 8 files |
 | Phase 03-knowledge-base P01 | 13 | 2 tasks | 11 files |
+| Phase 03-knowledge-base P02 | 25 | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,9 @@ Recent decisions affecting current work:
 - [Phase 03-knowledge-base]: LanceDB confirmed working under Bun 1.2 (macOS arm64) via smoke test — no Node subprocess fallback needed
 - [Phase 03-knowledge-base]: KB pipeline order enforced: sanitize FULL doc (KB-09) -> chunk -> embed — never per-chunk sanitization
 - [Phase 03-knowledge-base]: Table-per-workspace LanceDB naming: kb_chunks_{workspaceId} for KB-08 tenant isolation
+- [Phase 03-knowledge-base]: Resizable KB panel divider persisted to localStorage key kb-panel-split, re-validated against window dimensions on mount
+- [Phase 03-knowledge-base]: KB tab visible to owner/collaborator only — viewer excluded, matching vault pattern
+- [Phase 03-knowledge-base]: Invisible KB context injection at session-start via safeAsync with empty-array fallback — KB failure never blocks session
 
 ### Pending Todos
 
@@ -101,6 +105,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-19T06:05:46.337Z
-Stopped at: Completed 03-knowledge-base-01-PLAN.md
+Last session: 2026-03-19T06:22:58.563Z
+Stopped at: Completed 03-knowledge-base-02-PLAN.md
 Resume file: None
