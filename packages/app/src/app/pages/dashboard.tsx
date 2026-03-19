@@ -48,6 +48,7 @@ import McpDiscoveryPage from "./mcp-discovery";
 import ScheduledTasksView from "./scheduled";
 import VaultPage from "./vault";
 import KnowledgeBasePage from "./knowledge-base";
+import ApiExplorerPage from "./api-explorer";
 import ConfigView from "./config";
 import SettingsView from "./settings";
 import SkillsView from "./skills";
@@ -62,6 +63,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
+  Code,
   History,
   Key,
   Loader2,
@@ -363,6 +365,8 @@ export default function DashboardView(props: DashboardViewProps) {
         return "Secrets Vault";
       case "kb":
         return "Knowledge Base";
+      case "explorer":
+        return "API Explorer";
       default:
         return "Automations";
     }
@@ -1464,6 +1468,24 @@ export default function DashboardView(props: DashboardViewProps) {
                 />
               </Show>
             </Match>
+
+            <Match when={props.tab === "explorer"}>
+              <Show
+                when={props.openworkServerClient && props.openworkServerWorkspaceId && props.vaultUserScope && props.vaultUserScope !== "viewer"}
+                fallback={
+                  <div class="flex items-center justify-center py-16 text-sm text-gray-10">
+                    {props.vaultUserScope === "viewer"
+                      ? t("apiExplorer.errors.forbidden", props.language)
+                      : "Connect to an OpenWork server to use the API Explorer."}
+                  </div>
+                }
+              >
+                <ApiExplorerPage
+                  workspaceId={props.openworkServerWorkspaceId}
+                  client={props.openworkServerClient}
+                />
+              </Show>
+            </Match>
           </Switch>
         </div>
 
@@ -1653,6 +1675,9 @@ export default function DashboardView(props: DashboardViewProps) {
           </Show>
           <Show when={props.vaultUserScope && props.vaultUserScope !== "viewer"}>
             {navItem("kb", "Knowledge Base", <BookOpen size={18} />)}
+          </Show>
+          <Show when={props.vaultUserScope && props.vaultUserScope !== "viewer"}>
+            {navItem("explorer", "API Explorer", <Code size={18} />)}
           </Show>
           <Show when={props.developerMode}>{navItem("config", "Advanced", <SlidersHorizontal size={18} />)}</Show>
         </div>

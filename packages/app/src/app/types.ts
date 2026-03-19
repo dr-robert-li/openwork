@@ -153,7 +153,8 @@ export type DashboardTab =
   | "config"
   | "settings"
   | "vault"
-  | "kb";
+  | "kb"
+  | "explorer";
 
 export type SettingsTab = "general" | "model" | "advanced" | "debug";
 
