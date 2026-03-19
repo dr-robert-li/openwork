@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-03-19T03:59:29.537Z"
+stopped_at: Completed 02-02-PLAN.md — MCP Discovery UI
+last_updated: "2026-03-19T04:11:53.418Z"
 last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 33
 ---
 
@@ -55,6 +55,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01-secrets-vault P03 | 5 | 1 tasks | 7 files |
 | Phase 01-secrets-vault P04 | 2 | 1 tasks | 2 files |
 | Phase 02-mcp-discovery P01 | 5min | 2 tasks | 7 files |
+| Phase 02-mcp-discovery P02 | 15 | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Recent decisions affecting current work:
 - [Phase 02-mcp-discovery]: Server-side curated list mirrors constants.ts — both maintained independently to avoid cross-package import
 - [Phase 02-mcp-discovery]: RegistrySource fetches all results without server-side search to maximize cache hit rate; query filtering applied locally
 - [Phase 02-mcp-discovery]: dataDir derived from OPENWORK_DATA_DIR env or ~/.openwork — WorkspaceInfo has no dataDir field
+- [Phase 02-mcp-discovery]: Card click opens install modal as trust gate — user sees full untruncated tool descriptions before install (CVE-2025-6514 anti-poisoning)
+- [Phase 02-mcp-discovery]: listToolsForServer lazy-loads tool metadata on modal open via MCP SDK — avoids blocking card grid render
+- [Phase 02-mcp-discovery]: User upload = immediate install via addMcp() — pre-install catalog persistence deferred as plan permitted
 
 ### Pending Todos
 
@@ -93,6 +97,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-19T03:59:23.936Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-03-19T04:11:53.416Z
+Stopped at: Completed 02-02-PLAN.md — MCP Discovery UI
 Resume file: None
