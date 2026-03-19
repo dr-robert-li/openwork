@@ -138,16 +138,12 @@ const formatLinks = (links: Array<{ name: string; target: string }>) =>
     .map((entry) => `[${escapeMarkdownLabel(entry.name || "file")}](${entry.target})`)
     .join("\n");
 
-const fileToDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Failed to read attachment"));
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
-      resolve(result);
-    };
-    reader.readAsDataURL(file);
-  });
+const estimateInlineAttachmentBytes = (file: Blob) => {
+  const mimeType = file.type || "application/octet-stream";
+  const prefixBytes = `data:${mimeType};base64,`.length;
+  const base64Bytes = Math.ceil(file.size / 3) * 4;
+  return prefixBytes + base64Bytes + 512;
+};
 
 /**
  * Compress an image file to JPEG using OffscreenCanvas (off main thread when possible).
@@ -209,6 +205,10 @@ const readEditorText = (editor: HTMLElement | undefined) => normalizeText(editor
 const RECENT_EMIT_TTL_MS = 30_000;
 const MAX_RECENT_EMITS = 400;
 const DRAFT_FLUSH_DEBOUNCE_MS = 140;
+const MOBILE_VIEW_MEDIA_QUERY = "(max-width: 767px)";
+
+const isMobileViewport = () =>
+  typeof window !== "undefined" && window.matchMedia(MOBILE_VIEW_MEDIA_QUERY).matches;
 
 const MODEL_VARIANT_OPTIONS = [
   { value: "none", label: "None" },
@@ -463,6 +463,11 @@ export default function Composer(props: ComposerProps) {
     objectUrls.add(url);
     return url;
   };
+  const releaseObjectUrl = (url?: string) => {
+    if (!url) return;
+    if (!objectUrls.delete(url)) return;
+    URL.revokeObjectURL(url);
+  };
   // Track IME composition state so we can combine it with keyCode === 229 to
   // reliably suppress Enter during CJK input across Chrome, Safari, and WebKit.
   let imeComposing = false;
@@ -490,6 +495,23 @@ export default function Composer(props: ComposerProps) {
     }
     objectUrls.clear();
   });
+
+  const clearSentAttachments = () => {
+    const current = attachments();
+    for (const attachment of current) {
+      releaseObjectUrl(attachment.previewUrl);
+    }
+    setAttachments([]);
+  };
+
+  const removeAttachment = (attachmentId: string) => {
+    setAttachments((current: ComposerAttachment[]) => {
+      const target = current.find((item) => item.id === attachmentId);
+      releaseObjectUrl(target?.previewUrl);
+      return current.filter((item) => item.id !== attachmentId);
+    });
+    emitDraftChange();
+  };
 
   const createPasteSpan = (part: Extract<ComposerPart, { type: "paste" }>) => {
     pasteTextById.set(part.id, part.text);
@@ -1047,10 +1069,24 @@ export default function Composer(props: ComposerProps) {
     props.onSend(draft);
     setSlashOpen(false);
     setSlashQuery("");
-    setAttachments([]);
+    clearSentAttachments();
     setEditorText("");
     emitDraftChange();
-    queueMicrotask(() => focusEditorEnd());
+    queueMicrotask(() => {
+      if (isMobileViewport()) {
+        const activeElement = document.activeElement;
+        if (
+          activeElement instanceof HTMLElement &&
+          editorRef &&
+          (activeElement === editorRef || editorRef.contains(activeElement))
+        ) {
+          window.getSelection()?.removeAllRanges();
+          activeElement.blur();
+        }
+        return;
+      }
+      focusEditorEnd();
+    });
   };
 
   const recordHistory = (draft: ComposerDraft) => {
@@ -1087,11 +1123,9 @@ export default function Composer(props: ComposerProps) {
         continue;
       }
       try {
-        // Compress images before encoding to data URL
+        // Compress images before keeping them in local draft state.
         const processed = isImageMime(file.type) ? await compressImageFile(file) : file;
-        const dataUrl = await fileToDataUrl(processed);
-        // Pre-check: data URL will be embedded in JSON body; reject if too large
-        const estimatedJsonBytes = dataUrl.length + 512; // data URL + JSON overhead
+        const estimatedJsonBytes = estimateInlineAttachmentBytes(processed);
         if (estimatedJsonBytes > MAX_ATTACHMENT_BYTES) {
           props.onToast(`${file.name} is too large after encoding. Try a smaller image.`);
           continue;
@@ -1102,7 +1136,8 @@ export default function Composer(props: ComposerProps) {
           mimeType: processed.type || "application/octet-stream",
           size: processed.size,
           kind: isImageMime(processed.type) ? "image" : "file",
-          dataUrl,
+          file: processed,
+          previewUrl: isImageMime(processed.type) ? createObjectUrl(processed) : undefined,
         });
       } catch (error) {
         props.onToast(error instanceof Error ? error.message : "Failed to read attachment");
@@ -1683,7 +1718,12 @@ export default function Composer(props: ComposerProps) {
                         fallback={<FileIcon size={14} class="text-gray-9" />}
                       >
                         <div class="h-10 w-10 rounded-xl bg-gray-1 overflow-hidden border border-gray-6">
-                          <img src={attachment.dataUrl} alt={attachment.name} class="h-full w-full object-cover" />
+                          <img
+                            src={attachment.previewUrl!}
+                            alt={attachment.name}
+                            decoding="async"
+                            class="h-full w-full object-cover"
+                          />
                         </div>
                       </Show>
                       <div class="max-w-[160px]">
@@ -1695,12 +1735,7 @@ export default function Composer(props: ComposerProps) {
                       <button
                         type="button"
                         class="ml-1 rounded-full p-1 text-gray-10 hover:text-gray-11 hover:bg-gray-4"
-                        onClick={() => {
-                          setAttachments((current: ComposerAttachment[]) =>
-                            current.filter((item) => item.id !== attachment.id)
-                          );
-                          emitDraftChange();
-                        }}
+                        onClick={() => removeAttachment(attachment.id)}
                       >
                         <X size={12} />
                       </button>
@@ -1751,9 +1786,8 @@ export default function Composer(props: ComposerProps) {
                       onClick={handleEditorClick}
                       class="bg-transparent border-none p-0 pb-8 pr-4 text-gray-12 focus:ring-0 text-[15px] leading-relaxed resize-none min-h-[24px] max-h-40 overflow-y-auto outline-none relative z-10"
                     />
-
-                    <div class="mt-4 flex flex-col gap-4 px-1 pb-1 sm:flex-row sm:items-center sm:justify-between">
-                      <div class="flex flex-wrap items-center gap-2.5 text-gray-10">
+                    <div class="mt-4 flex items-center px-1 pb-1">
+                      <div class="flex min-w-0 items-center gap-1.5 text-gray-10 sm:gap-2.5">
                         <input
                           ref={inboxFileInputRef}
                           type="file"
@@ -1799,7 +1833,7 @@ export default function Composer(props: ComposerProps) {
                           <Paperclip size={16} />
                         </button>
 
-                        <div class="relative" ref={(el) => props.setAgentPickerRef(el)}>
+                        <div class="relative hidden md:block" ref={(el) => props.setAgentPickerRef(el)}>
                           <button
                             type="button"
                             class="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
@@ -1882,14 +1916,15 @@ export default function Composer(props: ComposerProps) {
 
                         <button
                           type="button"
-                          class="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
+
+                          class="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
                           onClick={props.onModelClick}
                           disabled={props.busy}
                         >
-                          {props.selectedModelLabel}
-                          <ChevronDown size={14} />
+                          <span>{props.selectedModelLabel}</span>
+                          <ChevronDown size={14} class="shrink-0" />
                         </button>
-                        <div class="relative" ref={(el) => (variantPickerRef = el)}>
+                        <div class="relative hidden md:block" ref={(el) => (variantPickerRef = el)}>
                           <button
                             type="button"
                             class="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12"
@@ -1932,7 +1967,7 @@ export default function Composer(props: ComposerProps) {
                           </Show>
                         </div>
                       </div>
-                      <div class="flex items-center gap-3 text-gray-10 sm:justify-end">
+                      <div class="ml-auto flex shrink-0 items-center gap-3 text-gray-10">
                         <Show
                           when={props.isStreaming}
                           fallback={
@@ -1940,25 +1975,23 @@ export default function Composer(props: ComposerProps) {
                               type="button"
                               disabled={!hasDraftContent()}
                               onClick={sendDraft}
-                              class={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-medium transition-colors ${!hasDraftContent()
+                              class={`inline-flex items-center gap-2 rounded-full p-1.5 text-[13px] font-medium transition-colors ${!hasDraftContent()
                                 ? "bg-gray-4 text-gray-10"
                                 : "bg-dls-accent text-white hover:bg-[var(--dls-accent-hover)]"
                                 }`}
                               title="Run task"
                             >
                               <ArrowUp size={16} />
-                              <span>Run task</span>
                             </button>
                           }
                         >
                           <button
                             type="button"
                             onClick={() => props.onStop()}
-                            class="inline-flex items-center gap-2 rounded-full bg-gray-12 px-4 py-2.5 text-[13px] font-medium text-gray-1 transition-colors hover:bg-gray-11"
+                            class="inline-flex items-center gap-2 rounded-full bg-gray-12 p-1.5 text-[13px] font-medium text-gray-1 transition-colors hover:bg-gray-11"
                             title="Stop"
                           >
                             <Square size={13} fill="currentColor" />
-                            <span>Stop</span>
                           </button>
                         </Show>
                       </div>

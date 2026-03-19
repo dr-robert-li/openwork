@@ -1,6 +1,4 @@
 "use client";
-
-import Link from "next/link";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
 
@@ -48,9 +46,11 @@ export function LandingHome(props: Props) {
 
   const downloadLinkProps = externalLinkProps(props.downloadHref);
   const callLinkProps = externalLinkProps(props.callHref);
-  const primaryCtaHref = props.isMobileVisitor ? "#mobile-signup" : props.downloadHref;
+  const primaryCtaHref = props.isMobileVisitor
+    ? "https://app.openworklabs.com"
+    : props.downloadHref;
   const primaryCtaLabel = props.isMobileVisitor
-    ? "Sign up for desktop access"
+    ? "Open the app"
     : "Download for free";
   const primaryCtaLinkProps = props.isMobileVisitor ? {} : downloadLinkProps;
 
@@ -60,14 +60,14 @@ export function LandingHome(props: Props) {
 
       <div className="relative z-10 flex min-h-screen flex-col items-center pb-3 pt-1 md:pb-4 md:pt-2">
         <div className="w-full">
-          <SiteNav
-            stars={props.stars}
-            downloadHref={props.downloadHref}
-            callUrl={props.callHref}
-            mobilePrimaryHref="#mobile-signup"
-            mobilePrimaryLabel="Sign up"
-            active="home"
-          />
+            <SiteNav
+              stars={props.stars}
+              downloadHref={props.downloadHref}
+              callUrl={props.callHref}
+              mobilePrimaryHref="https://app.openworklabs.com"
+              mobilePrimaryLabel="Open app"
+              active="home"
+            />
         </div>
 
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-6 pb-24 md:gap-20 md:px-8 md:pb-28">
@@ -135,7 +135,7 @@ export function LandingHome(props: Props) {
                 OpenWork is a desktop app. Sign up here from your phone and keep the
                 desktop install flow handy for when you switch to your computer.
               </p>
-              <WaitlistForm />
+              <WaitlistForm contactHref={props.callHref} />
               <p className="mt-4 text-[13px] leading-6 text-gray-500">
                 Best path on mobile: landing, signup, then download on desktop.
               </p>
@@ -234,14 +234,16 @@ export function LandingHome(props: Props) {
                 <h2 className="mb-3 text-2xl font-medium">OpenWork Den</h2>
                 <p className="mb-6 text-lg leading-relaxed text-gray-600">
                   Run those same workers in the cloud when you need them always
-                  on, without hosting them yourself.
+                  on, without hosting them yourself. Den signup is temporarily
+                  paused while we onboard teams directly.
                 </p>
-                <Link
-                  href="/den"
+                <a
+                  href={props.callHref}
                   className="secondary-button text-sm"
+                  {...callLinkProps}
                 >
-                  Learn More
-                </Link>
+                  Contact sales
+                </a>
               </div>
             </div>
           </section>
@@ -258,9 +260,9 @@ export function LandingHome(props: Props) {
               from our desktop app, Slack, or Telegram. All your skills,
               agents, and MCP integrations are directly available.
             </p>
-            <Link href="/den" className="doc-button">
-              Get started
-            </Link>
+            <a href={props.callHref} className="doc-button" {...callLinkProps}>
+              Contact sales
+            </a>
           </section>
 
           <section

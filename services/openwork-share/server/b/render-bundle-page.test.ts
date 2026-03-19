@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildBundleUrls, renderBundlePage, wantsDownload, wantsJsonResponse } from "./render-bundle-page.ts";
+import { buildBundleUrls, renderBundlePage, wantsDownload } from "./render-bundle-page.ts";
 import type { RequestLike } from "../_lib/types.ts";
 
 function makeReq({ accept = "", query = {}, host = "share.openwork.software" }: { accept?: string; query?: Record<string, string>; host?: string } = {}): RequestLike {
@@ -16,17 +16,6 @@ function makeReq({ accept = "", query = {}, host = "share.openwork.software" }: 
   };
 }
 
-test("wantsJsonResponse honors explicit format query", () => {
-  assert.equal(wantsJsonResponse(makeReq({ query: { format: "json" }, accept: "text/html" })), true);
-  assert.equal(wantsJsonResponse(makeReq({ query: { format: "html" }, accept: "application/json" })), false);
-});
-
-test("wantsJsonResponse defaults to json unless browser html accept is present", () => {
-  assert.equal(wantsJsonResponse(makeReq()), true);
-  assert.equal(wantsJsonResponse(makeReq({ accept: "application/json" })), true);
-  assert.equal(wantsJsonResponse(makeReq({ accept: "text/html,application/xhtml+xml" })), false);
-});
-
 test("wantsDownload only enables on download=1", () => {
   assert.equal(wantsDownload(makeReq({ query: { download: "1" } })), true);
   assert.equal(wantsDownload(makeReq({ query: { download: "0" } })), false);
@@ -36,8 +25,8 @@ test("wantsDownload only enables on download=1", () => {
 test("buildBundleUrls uses forwarded origin", () => {
   const urls = buildBundleUrls(makeReq({ host: "example.test" }), "01ABC");
   assert.equal(urls.shareUrl, "https://example.test/b/01ABC");
-  assert.equal(urls.jsonUrl, "https://example.test/b/01ABC?format=json");
-  assert.equal(urls.downloadUrl, "https://example.test/b/01ABC?format=json&download=1");
+  assert.equal(urls.jsonUrl, "https://example.test/b/01ABC/data");
+  assert.equal(urls.downloadUrl, "https://example.test/b/01ABC/data?download=1");
 });
 
 test("renderBundlePage includes machine-readable metadata and escaped json script", () => {
@@ -59,7 +48,7 @@ test("renderBundlePage includes machine-readable metadata and escaped json scrip
   assert.match(html, /data-openwork-share="true"/);
   assert.match(html, /data-openwork-bundle-type="skill"/);
   assert.match(html, /meta name="openwork:bundle-id" content="01TEST"/);
-  assert.match(html, /\?format=json/);
+  assert.match(html, /\/b\/01TEST\/data/);
   assert.match(html, /openwork:\/\/import-bundle\?/);
   assert.match(html, /ow_bundle=https%3A%2F%2Fshare\.openwork\.software%2Fb%2F01TEST/);
   assert.match(html, /ow_intent=new_worker/);

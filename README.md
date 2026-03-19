@@ -1,10 +1,28 @@
-[![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/VEhNQXxYMB)
+English | [简体中文](./README_ZH.md) | [日本語](./TRANSLATIONS.md) | [Tiếng Việt](./TRANSLATIONS.md) | [Hindi](./TRANSLATIONS.md) | [Spanish](./TRANSLATIONS.md) | [French](./TRANSLATIONS.md) | [German](./TRANSLATIONS.md) | [Farsi](./TRANSLATIONS.md) | [Turkish](./TRANSLATIONS.md) | [Thai](./TRANSLATIONS.md) | [繁體中文](./README_ZH_hk.md) | [Catalan](./TRANSLATIONS.md)
 
-English | [简体中文](./README_ZH.md) | [繁體中文](./README_ZH_hk.md)
+![OpenWork banner](./.github/assets/github-banner.png)
 
-# OpenWork
+> OpenWork is an AI coworker for you an your team. It helps you run your agents, skills, and MCPs. It's an open-source alternative to Claude Cowork/Codex (desktop app).
 
-> OpenWork helps you run your agents, skills, and MCP. It's an open-source alternative to Claude Cowork/Codex (desktop app).
+<div align="center">
+   <p align="center">
+    <a href="https://openwork.software/docs"><img src="https://img.shields.io/badge/openwork.software%2Fdocs-orange" alt="Docs"></a>
+    <a href="https://discord.gg/VEhNQXxYMB"><img src="https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+    <a href="https://github.com/different-ai/openwork/"><img src="https://img.shields.io/github/stars/different-ai/openwork" alt="Github Stars"></a>
+    <a href="https://github.com/different-ai/openwork/pulse"><img src="https://img.shields.io/github/commit-activity/w/different-ai/openwork" alt="Commits-per-week"></a>
+    <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT"></a>
+  </p>
+   <br />
+   <div>
+      <a href="https://openworklabs.com/docs"><strong>Docs</strong></a> ·
+      <a href="https://github.com/different-ai/openwork/issues/new?template=bug.yml"><strong>Report Bug</strong></a> |
+      <a href="https://github.com/different-ai/openwork/issues/new?template=feature.yml"><strong>Request a Feature</strong></a> |
+      <a href="https://discord.gg/VEhNQXxYMB"><strong>Join Discord</strong></a> |
+      <a href="https://openworklabs.com/download"><strong>Download App</strong></a>
+   </div>
+</div>
+
+
 
 ## Core Philosophy
 
@@ -20,11 +38,6 @@ English | [简体中文](./README_ZH.md) | [繁體中文](./README_ZH_hk.md)
 OpenWork is designed around the idea that you can easily ship your agentic workflows as a repeatable, productized process.
 
 ## Alternate UIs
-
-- **OpenCode Router (WhatsApp bot)**: a lightweight WhatsApp bridge for a running OpenCode server. Install with:
-  - `curl -fsSL https://raw.githubusercontent.com/different-ai/opencode-router/dev/install.sh | bash`
-  - run `opencode-router setup`, then `opencode-router whatsapp login`, then `opencode-router start`
-  - full setup: https://github.com/different-ai/opencode-router/blob/dev/README.md
 - **OpenWork Orchestrator (CLI host)**: run OpenCode + OpenWork server without the desktop UI.
   - install: `npm install -g openwork-orchestrator`
   - run: `openwork start --workspace /path/to/workspace --approval auto`
@@ -32,7 +45,7 @@ OpenWork is designed around the idea that you can easily ship your agentic workf
 
 ## Quick start
 
-Download the dmg here https://github.com/different-ai/openwork/releases (or install from source below)
+Download the correct version in [here](https://openworklabs.com/download), in the latest [releases](https://github.com/different-ai/openwork/releases) or install from source below.
 
 ## Why
 
@@ -235,7 +248,7 @@ First contribution checklist:
 
 ## For Teams & Businesses
 
-Interested in using OpenWork in your organization? We'd love to hear from you — reach out at [benjamin.shafii@gmail.com](mailto:benjamin.shafii@gmail.com) to chat about your use case.
+Interested in using OpenWork in your organization? We'd love to hear from you — reach out at [ben@openworklabs.com](mailto:ben@openworklabs.com) to chat about your use case.
 
 ## License
 

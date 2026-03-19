@@ -6,12 +6,19 @@ import type {
   BundleUrls,
   Frontmatter,
   NormalizedBundle,
+  OgImageUrlSet,
   NormalizedCommandItem,
   NormalizedSkillItem,
   OpenInAppUrls,
   RequestLike,
   ValidationResult,
 } from "./types.ts";
+import {
+  DEFAULT_OG_IMAGE_VARIANT,
+  DEFAULT_TWITTER_IMAGE_VARIANT,
+  OG_IMAGE_VARIANTS,
+  type OgImageVariant,
+} from "./og-image-variants.ts";
 
 export const OPENWORK_SITE_URL = "https://openwork.software";
 export const OPENWORK_DOWNLOAD_URL = "https://openwork.software/download";
@@ -99,6 +106,11 @@ export function truncate(value: unknown, maxChars = 3200): string {
 }
 
 function getOrigin(req: RequestLike): string {
+  const configuredPublicBaseUrl = normalizeBaseUrl(getEnv("PUBLIC_BASE_URL"));
+  if (configuredPublicBaseUrl) {
+    return configuredPublicBaseUrl;
+  }
+
   const protocolHeader = String(req.headers?.["x-forwarded-proto"] ?? "https")
     .split(",")[0]
     .trim();
@@ -107,7 +119,7 @@ function getOrigin(req: RequestLike): string {
     .trim();
 
   if (!hostHeader) {
-    return normalizeBaseUrl(getEnv("PUBLIC_BASE_URL", DEFAULT_PUBLIC_BASE_URL));
+    return DEFAULT_PUBLIC_BASE_URL;
   }
 
   return `${protocolHeader || "https"}://${hostHeader}`;
@@ -117,20 +129,47 @@ export function buildRootUrl(req: RequestLike): string {
   return normalizeBaseUrl(getOrigin(req)) || DEFAULT_PUBLIC_BASE_URL;
 }
 
-export function buildOgImageUrl(req: RequestLike, targetId = "root"): string {
+export function buildOgImageUrlFromOrigin(
+  origin: string,
+  targetId = "root",
+  variant: OgImageVariant = DEFAULT_OG_IMAGE_VARIANT,
+): string {
+  const url = new URL(`${normalizeBaseUrl(origin) || DEFAULT_PUBLIC_BASE_URL}/og/${encodeURIComponent(targetId)}`);
+  if (variant !== DEFAULT_OG_IMAGE_VARIANT) {
+    url.searchParams.set("variant", variant);
+  }
+  return url.toString();
+}
+
+export function buildOgImageUrl(req: RequestLike, targetId = "root", variant: OgImageVariant = DEFAULT_OG_IMAGE_VARIANT): string {
   const origin = buildRootUrl(req);
-  return `${origin}/og/${encodeURIComponent(targetId)}`;
+  return buildOgImageUrlFromOrigin(origin, targetId, variant);
+}
+
+export function buildOgImageUrls(req: RequestLike, targetId = "root"): OgImageUrlSet {
+  const origin = buildRootUrl(req);
+  return {
+    default: buildOgImageUrlFromOrigin(origin, targetId, DEFAULT_OG_IMAGE_VARIANT),
+    twitter: buildOgImageUrlFromOrigin(origin, targetId, DEFAULT_TWITTER_IMAGE_VARIANT),
+    byVariant: Object.fromEntries(
+      Object.keys(OG_IMAGE_VARIANTS).map((variant) => [
+        variant,
+        buildOgImageUrlFromOrigin(origin, targetId, variant as OgImageVariant),
+      ]),
+    ) as Record<OgImageVariant, string>,
+  };
 }
 
 export function buildBundleUrls(req: RequestLike, id: string): BundleUrls {
   const encodedId = encodeURIComponent(id);
   const origin = buildRootUrl(req);
   const path = `/b/${encodedId}`;
+  const dataPath = `${path}/data`;
 
   return {
     shareUrl: `${origin}${path}`,
-    jsonUrl: `${origin}${path}?format=json`,
-    downloadUrl: `${origin}${path}?format=json&download=1`,
+    jsonUrl: `${origin}${dataPath}`,
+    downloadUrl: `${origin}${dataPath}?download=1`,
   };
 }
 
@@ -162,18 +201,6 @@ export function buildOpenInAppUrls(shareUrl: string, options: { label?: string }
       openInWebAppUrl: `${DEFAULT_OPENWORK_APP_URL}?${query.toString()}`,
     };
   }
-}
-
-export function wantsJsonResponse(req: RequestLike): boolean {
-  const format = String(req.query?.format ?? "").trim().toLowerCase();
-  if (format === "json") return true;
-  if (format === "html") return false;
-
-  const accept = String(req.headers?.accept ?? "").toLowerCase();
-  if (!accept) return true;
-  if (accept.includes("application/json")) return true;
-  if (accept.includes("text/html") || accept.includes("application/xhtml+xml")) return false;
-  return true;
 }
 
 export function wantsDownload(req: RequestLike): boolean {
@@ -581,10 +608,10 @@ export function buildBundlePreviewSelections(bundle: NormalizedBundle): {
       {
         id: "skill-0",
         name: bundle.name || "Untitled skill",
-        filename: "skill.md",
+        filename: slugifyPreviewFilename(bundle.name || "skill", "skill", "md"),
         text: buildTextPreview(bundle.content, `# ${bundle.name || "OpenWork skill"}`),
         tone: "skill",
-        label: bundle.trigger ? `Trigger: ${bundle.trigger}` : "Skill preview",
+        label: bundle.trigger ? `Trigger · ${bundle.trigger}` : "Skill",
       },
     ];
   }
@@ -593,24 +620,125 @@ export function buildBundlePreviewSelections(bundle: NormalizedBundle): {
     return bundle.skills.map((skill, index) => ({
       id: `skill-${index}`,
       name: skill.name || `Skill ${index + 1}`,
-      filename: "skill.md",
+      filename: slugifyPreviewFilename(skill.name || `skill-${index + 1}`, "skill", "md"),
       text: buildTextPreview(skill.content, `# ${skill.name || `Skill ${index + 1}`}`),
       tone: "skill",
-      label: bundle.skills.length > 1 ? `Skill ${index + 1} of ${bundle.skills.length}` : "Skill preview",
+      label: skill.trigger ? `Trigger · ${skill.trigger}` : "Skill",
     }));
   }
 
   const workspaceSkills = maybeArray(bundle.workspace?.skills).map(normalizeSkillItem).filter((skill): skill is NormalizedSkillItem => skill !== null);
+  const selections: {
+    id: string;
+    name: string;
+    filename: string;
+    text: string;
+    tone: PreviewItem["tone"];
+    label: string;
+  }[] = [];
+
   if (workspaceSkills.length) {
-    return workspaceSkills.map((skill, index) => ({
+    selections.push(...workspaceSkills.map((skill, index) => ({
       id: `workspace-skill-${index}`,
       name: skill.name || `Skill ${index + 1}`,
-      filename: "skill.md",
+      filename: slugifyPreviewFilename(skill.name || `skill-${index + 1}`, "skill", "md"),
       text: buildTextPreview(skill.content, `# ${skill.name || `Skill ${index + 1}`}`),
-      tone: "skill",
-      label: workspaceSkills.length > 1 ? `Skill ${index + 1} of ${workspaceSkills.length}` : "Skill preview",
+      tone: "skill" as const,
+      label: skill.trigger ? `Trigger · ${skill.trigger}` : "Skill",
+    })));
+  }
+
+  const commands = maybeArray(bundle.workspace?.commands).map(normalizeCommandItem).filter((command): command is NormalizedCommandItem => command !== null);
+  if (commands.length) {
+    selections.push(...commands.map((command, index) => ({
+      id: `workspace-command-${index}`,
+      name: command.name || `Command ${index + 1}`,
+      filename: slugifyPreviewFilename(command.name || `command-${index + 1}`, "command", "md"),
+      text: buildTextPreview(command.template || command.content, `# ${command.name || `Command ${index + 1}`}`),
+      tone: "command" as const,
+      label: command.agent ? `Agent · ${command.agent}` : "Command",
+    })));
+  }
+
+  const opencode = maybeObject(bundle.workspace?.opencode);
+  const agentEntries = Object.entries(maybeObject(opencode?.agent) ?? {});
+  if (agentEntries.length) {
+    selections.push(...agentEntries.map(([name, config], index) => {
+      const entry = maybeObject(config) ?? {};
+      const version = maybeString(entry.version).trim();
+      const model = maybeString(entry.model).trim();
+
+      return {
+        id: `workspace-agent-${index}`,
+        name,
+        filename: slugifyPreviewFilename(name, "agent", "json"),
+        text: buildJsonPreview({ agent: { [name]: config } }, '{\n  "agent": {}\n}'),
+        tone: "agent" as const,
+        label: version ? `v${version}` : model ? model : "Agent config",
+      };
     }));
   }
+
+  const mcpEntries = Object.entries(maybeObject(opencode?.mcp) ?? {});
+  if (mcpEntries.length) {
+    selections.push(...mcpEntries.map(([name, config], index) => {
+      const entry = maybeObject(config) ?? {};
+      const type = maybeString(entry.type).trim();
+      const url = maybeString(entry.url).trim();
+
+      return {
+        id: `workspace-mcp-${index}`,
+        name,
+        filename: slugifyPreviewFilename(name, "mcp", "json"),
+        text: buildJsonPreview({ mcp: { [name]: config } }, '{\n  "mcp": {}\n}'),
+        tone: "mcp" as const,
+        label: type ? `${humanizeType(type)} MCP` : url ? "Remote MCP" : "MCP config",
+      };
+    }));
+  }
+
+  const opencodeConfigKeys = Object.keys(opencode ?? {}).filter((key) => !["agent", "mcp"].includes(key));
+  if (opencodeConfigKeys.length) {
+    selections.push({
+      id: "workspace-opencode-config",
+      name: "OpenCode config",
+      filename: "opencode.json",
+      text: buildJsonPreview(opencode, '{\n  "opencode": {}\n}'),
+      tone: "config" as const,
+      label: "OpenCode settings",
+    });
+  }
+
+  if (maybeObject(bundle.workspace?.openwork)) {
+    selections.push({
+      id: "workspace-openwork-config",
+      name: "OpenWork config",
+      filename: "openwork.json",
+      text: buildJsonPreview(bundle.workspace?.openwork, '{\n  "openwork": {}\n}'),
+      tone: "config" as const,
+      label: "Workspace settings",
+    });
+  }
+
+  const configEntries = Object.entries(maybeObject(bundle.workspace?.config) ?? {});
+  if (configEntries.length) {
+    selections.push(...configEntries.map(([name, value], index) => {
+      const extension = name.includes(".") ? name.split(".").pop() || "json" : "json";
+
+      return {
+        id: `workspace-config-${index}`,
+        name,
+        filename: name,
+        text: buildJsonPreview(value, `{
+  "${name}": {}
+}`),
+        tone: "config" as const,
+        label: `Config file · ${extension}`,
+      };
+    }));
+  }
+
+  if (selections.length) return selections;
 
   const preview = buildBundlePreview(bundle);
   return [

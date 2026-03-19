@@ -1,5 +1,6 @@
 import {
   Match,
+  Show,
   Switch,
   createEffect,
   createMemo,
@@ -36,12 +37,14 @@ import SharedSkillDestinationModal from "./components/shared-skill-destination-m
 import SharedBundleImportModal from "./components/shared-bundle-import-modal";
 import RenameWorkspaceModal from "./components/rename-workspace-modal";
 import McpAuthModal from "./components/mcp-auth-modal";
+import StatusToast from "./components/status-toast";
 import OnboardingView from "./pages/onboarding";
 import DashboardView from "./pages/dashboard";
 import SessionView from "./pages/session";
 import ProtoWorkspacesView from "./pages/proto-workspaces";
 import ProtoV1UxView from "./pages/proto-v1-ux";
 import { createClient, unwrap, waitForHealthy, type OpencodeAuth } from "./lib/opencode";
+import { createDenClient, normalizeDenBaseUrl, writeDenSettings, DEFAULT_DEN_BASE_URL } from "./lib/den";
 import {
   abortSession as abortSessionTyped,
   abortSessionSafe,
@@ -64,7 +67,11 @@ import {
   VARIANT_PREF_KEY,
 } from "./constants";
 import { parseMcpServersFromContent, removeMcpFromConfig, validateMcpServerName } from "./mcp";
-import { mapConfigProvidersToList } from "./utils/providers";
+import {
+  compareProviders,
+  mapConfigProvidersToList,
+  providerPriorityRank,
+} from "./utils/providers";
 import { SYNTHETIC_SESSION_ERROR_MESSAGE_PREFIX } from "./types";
 import type {
   Client,
@@ -136,6 +143,17 @@ import { createSystemState } from "./system-state";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { createSessionStore } from "./context/session";
+
+const fileToDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Failed to read attachment: ${file.name}`));
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      resolve(result);
+    };
+    reader.readAsDataURL(file);
+  });
 import { createExtensionsStore } from "./context/extensions";
 import { AgentSessionProvider } from "./context/agent-session";
 import AgentSessionPanel from "./components/agent-session-panel";
@@ -191,6 +209,7 @@ type RemoteWorkspaceDefaults = {
   openworkToken?: string | null;
   directory?: string | null;
   displayName?: string | null;
+  autoConnect?: boolean;
 };
 
 type SharedSkillItem = {
@@ -249,6 +268,11 @@ type SharedBundleCreateWorkerRequest = {
 type SharedSkillDestinationRequest = {
   request: SharedBundleDeepLink;
   bundle: SharedSkillBundleV1;
+};
+
+type SharedSkillSuccessToast = {
+  title: string;
+  description: string;
 };
 
 type SharedBundleImportTarget = {
@@ -615,16 +639,58 @@ function parseRemoteConnectDeepLink(rawUrl: string): RemoteWorkspaceDefaults | n
   const workerName = url.searchParams.get("workerName")?.trim() ?? "";
   const workerId = url.searchParams.get("workerId")?.trim() ?? "";
   const displayName = workerName || (workerId ? `Worker ${workerId.slice(0, 8)}` : "");
+  const autoConnectRaw =
+    url.searchParams.get("autoConnect") ??
+    url.searchParams.get("bypassModal") ??
+    url.searchParams.get("bypassAddWorkerModal") ??
+    "";
+  const autoConnect = ["1", "true", "yes", "on"].includes(autoConnectRaw.trim().toLowerCase());
 
   return {
     openworkHostUrl: normalizedHostUrl,
     openworkToken: token,
     directory: null,
     displayName: displayName || null,
+    autoConnect,
   };
 }
 
-function normalizeDebugShareLinkInput(rawValue: string): string {
+type DenAuthDeepLink = {
+  grant: string;
+  denBaseUrl: string;
+};
+
+function parseDenAuthDeepLink(rawUrl: string): DenAuthDeepLink | null {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  const protocol = url.protocol.toLowerCase();
+  if (protocol !== "openwork:" && protocol !== "openwork-dev:" && protocol !== "https:" && protocol !== "http:") {
+    return null;
+  }
+
+  const routeHost = url.hostname.toLowerCase();
+  const routePath = url.pathname.replace(/^\/+/, "").toLowerCase();
+  const routeSegments = routePath.split("/").filter(Boolean);
+  const routeTail = routeSegments[routeSegments.length - 1] ?? "";
+  if (routeHost !== "den-auth" && routePath !== "den-auth" && routeTail !== "den-auth") {
+    return null;
+  }
+
+  const grant = url.searchParams.get("grant")?.trim() ?? "";
+  const denBaseUrl = normalizeDenBaseUrl(url.searchParams.get("denBaseUrl")?.trim() ?? "") ?? DEFAULT_DEN_BASE_URL;
+  if (!grant) {
+    return null;
+  }
+
+  return { grant, denBaseUrl };
+}
+
+function normalizeDebugDeepLinkInput(rawValue: string): string {
   const trimmed = rawValue.trim();
   if (!trimmed) return "";
 
@@ -637,12 +703,18 @@ function normalizeDebugShareLinkInput(rawValue: string): string {
   return trimmed;
 }
 
-function parseDebugShareLinkInput(rawValue: string):
+function parseDebugDeepLinkInput(rawValue: string):
   | { kind: "bundle"; link: SharedBundleDeepLink }
   | { kind: "remote"; link: RemoteWorkspaceDefaults }
+  | { kind: "auth"; link: DenAuthDeepLink }
   | null {
-  const normalized = normalizeDebugShareLinkInput(rawValue);
+  const normalized = normalizeDebugDeepLinkInput(rawValue);
   if (!normalized) return null;
+
+  const denAuthLink = parseDenAuthDeepLink(normalized);
+  if (denAuthLink) {
+    return { kind: "auth", link: denAuthLink };
+  }
 
   const sharedBundleLink = parseSharedBundleDeepLink(normalized);
   if (sharedBundleLink) {
@@ -705,6 +777,9 @@ function stripRemoteConnectQuery(rawUrl: string): string | null {
     "accessToken",
     "workerId",
     "workerName",
+    "autoConnect",
+    "bypassModal",
+    "bypassAddWorkerModal",
     "source",
   ]) {
     if (url.searchParams.has(key)) {
@@ -743,7 +818,11 @@ export default function App() {
       // ignore
     }
   };
-  type ProviderAuthMethod = { type: "oauth" | "api"; label: string };
+  type ProviderAuthMethod = {
+    type: "oauth" | "api";
+    label: string;
+    methodIndex?: number;
+  };
   type ProviderOAuthStartResult = {
     methodIndex: number;
     authorization: ProviderAuthAuthorization;
@@ -928,6 +1007,16 @@ export default function App() {
         label: bundleInvite.label,
       });
       setSharedBundleNoticeShown(false);
+    }
+
+    if (invite?.autoConnect) {
+      setPendingRemoteConnectDeepLink({
+        openworkHostUrl: invite.url,
+        openworkToken: invite.token ?? null,
+        directory: null,
+        displayName: null,
+        autoConnect: true,
+      });
     }
 
     const cleanedConnect = stripOpenworkConnectInviteFromUrl(window.location.href);
@@ -1288,11 +1377,16 @@ export default function App() {
   const [workspaceDefaultModelReady, setWorkspaceDefaultModelReady] = createSignal(false);
   const [legacyDefaultModel, setLegacyDefaultModel] = createSignal<ModelRef>(DEFAULT_MODEL);
   const [defaultModelExplicit, setDefaultModelExplicit] = createSignal(false);
+  type PromptFocusReturnTarget = "none" | "composer";
+
   const [sessionAgentById, setSessionAgentById] = createSignal<Record<string, string>>({});
   const [providerAuthModalOpen, setProviderAuthModalOpen] = createSignal(false);
   const [providerAuthBusy, setProviderAuthBusy] = createSignal(false);
   const [providerAuthError, setProviderAuthError] = createSignal<string | null>(null);
   const [providerAuthMethods, setProviderAuthMethods] = createSignal<Record<string, ProviderAuthMethod[]>>({});
+  const [providerAuthPreferredProviderId, setProviderAuthPreferredProviderId] = createSignal<string | null>(null);
+  const [providerAuthReturnFocusTarget, setProviderAuthReturnFocusTarget] =
+    createSignal<PromptFocusReturnTarget>("none");
 
   createEffect(() => {
     const view = currentView();
@@ -1373,10 +1467,12 @@ export default function App() {
 
   const {
     sessions,
+    sessionById,
     sessionStatusById,
     selectedSession,
     selectedSessionStatus,
     messages,
+    messagesBySessionId,
     todos,
     pendingPermissions,
     permissionReplyBusy,
@@ -1386,6 +1482,7 @@ export default function App() {
     events,
     activePermission,
     loadSessions,
+    ensureSessionLoaded,
     refreshPendingPermissions,
     refreshPendingQuestions,
     selectSession,
@@ -1400,6 +1497,7 @@ export default function App() {
     setPendingPermissions,
     selectedSessionHasEarlierMessages,
     selectedSessionLoadingEarlierMessages,
+    sessionLoadingById,
   } = sessionStore;
 
   const ARTIFACT_SCAN_MESSAGE_WINDOW = 220;
@@ -1443,7 +1541,14 @@ export default function App() {
 
   type PartInput = TextPartInput | FilePartInput | AgentPartInput | SubtaskPartInput;
 
-  const buildPromptParts = (draft: ComposerDraft): PartInput[] => {
+  const attachmentToFilePart = async (attachment: ComposerAttachment): Promise<FilePartInput> => ({
+    type: "file",
+    url: await fileToDataUrl(attachment.file),
+    filename: attachment.name,
+    mime: attachment.mimeType,
+  });
+
+  const buildPromptParts = async (draft: ComposerDraft): Promise<PartInput[]> => {
     const parts: PartInput[] = [];
     const text = draft.resolvedText ?? draft.text;
     parts.push({ type: "text", text } as TextPartInput);
@@ -1483,19 +1588,12 @@ export default function App() {
       }
     }
 
-    for (const attachment of draft.attachments) {
-      parts.push({
-        type: "file",
-        url: attachment.dataUrl,
-        filename: attachment.name,
-        mime: attachment.mimeType,
-      } as FilePartInput);
-    }
+    parts.push(...(await Promise.all(draft.attachments.map(attachmentToFilePart))));
 
     return parts;
   };
 
-  const buildCommandFileParts = (draft: ComposerDraft): FilePartInput[] => {
+  const buildCommandFileParts = async (draft: ComposerDraft): Promise<FilePartInput[]> => {
     const parts: FilePartInput[] = [];
     const root = workspaceProjectDir().trim();
 
@@ -1526,14 +1624,7 @@ export default function App() {
       } as FilePartInput);
     }
 
-    for (const attachment of draft.attachments) {
-      parts.push({
-        type: "file",
-        url: attachment.dataUrl,
-        filename: attachment.name,
-        mime: attachment.mimeType,
-      } as FilePartInput);
-    }
+    parts.push(...(await Promise.all(draft.attachments.map(attachmentToFilePart))));
 
     return parts;
   };
@@ -1677,7 +1768,7 @@ export default function App() {
 
       const model = selectedSessionModel();
       const agent = selectedSessionAgent();
-      let parts = buildPromptParts(resolvedDraft);
+      let parts = await buildPromptParts(resolvedDraft);
 
       // KB-07: Session-start auto-retrieval — inject relevant KB context as invisible
       // context prefix when this is the first message in a new session.
@@ -1710,7 +1801,6 @@ export default function App() {
           // KB retrieval failure never blocks session start (safeAsync fallback)
         }
       }
-
       const selectedVariant = modelVariant() ?? undefined;
       const reasoningEffort = resolveCodexReasoningEffort(model.modelID, selectedVariant ?? null);
       const requestVariant = reasoningEffort ? undefined : selectedVariant;
@@ -1738,7 +1828,7 @@ export default function App() {
 
         // Slash command: route through session.command() API
         const modelString = `${model.providerID}/${model.modelID}`;
-        const files = buildCommandFileParts(resolvedDraft);
+        const files = await buildCommandFileParts(resolvedDraft);
 
         // session.command() expects `model` as a provider/model string and only supports file parts.
         unwrap(
@@ -2195,7 +2285,15 @@ export default function App() {
     methods: Record<string, ProviderAuthMethod[]>,
     availableProviders: ProviderListItem[],
   ) => {
-    const merged = { ...methods } as Record<string, ProviderAuthMethod[]>;
+    const merged = Object.fromEntries(
+      Object.entries(methods ?? {}).map(([id, providerMethods]) => [
+        id,
+        (providerMethods ?? []).map((method, methodIndex) => ({
+          ...method,
+          methodIndex,
+        })),
+      ]),
+    ) as Record<string, ProviderAuthMethod[]>;
     for (const provider of availableProviders ?? []) {
       const id = provider.id?.trim();
       if (!id || id === "opencode") continue;
@@ -2216,7 +2314,10 @@ export default function App() {
     return buildProviderAuthMethods(methods as Record<string, ProviderAuthMethod[]>, providers());
   };
 
-  async function startProviderAuth(providerId?: string): Promise<ProviderOAuthStartResult> {
+  async function startProviderAuth(
+    providerId?: string,
+    methodIndex?: number,
+  ): Promise<ProviderOAuthStartResult> {
     setProviderAuthError(null);
     const c = client();
     if (!c) {
@@ -2242,9 +2343,17 @@ export default function App() {
         throw new Error(`Unknown provider: ${resolved}`);
       }
 
-      const oauthIndex = methods.findIndex((method) => method.type === "oauth");
+      const oauthIndex =
+        methodIndex !== undefined
+          ? methodIndex
+          : methods.find((method) => method.type === "oauth")?.methodIndex ?? -1;
       if (oauthIndex === -1) {
         throw new Error(`No OAuth flow available for ${resolved}. Use an API key instead.`);
+      }
+
+      const selectedMethod = methods.find((method) => method.methodIndex === oauthIndex);
+      if (!selectedMethod || selectedMethod.type !== "oauth") {
+        throw new Error(`Selected auth method is not an OAuth flow for ${resolved}.`);
       }
 
       const auth = unwrap(await c.provider.oauth.authorize({ providerID: resolved, method: oauthIndex }));
@@ -2412,24 +2521,38 @@ export default function App() {
     }
 
     const removeProviderAuth = async () => {
+      const authClient = c.auth as unknown as {
+        remove?: (options: { providerID: string }) => Promise<unknown>;
+        set?: (options: { providerID: string; auth: unknown }) => Promise<unknown>;
+      };
+      if (typeof authClient.remove === "function") {
+        const result = await authClient.remove({ providerID: resolved });
+        assertNoClientError(result);
+        return;
+      }
+
       const rawClient = (c as unknown as { client?: { delete?: (options: { url: string }) => Promise<unknown> } })
         .client;
       if (rawClient?.delete) {
         await rawClient.delete({ url: `/auth/${encodeURIComponent(resolved)}` });
         return;
       }
-      await c.auth.set({ providerID: resolved, auth: null as never });
+
+      if (typeof authClient.set === "function") {
+        const result = await authClient.set({ providerID: resolved, auth: null });
+        assertNoClientError(result);
+        return;
+      }
+
+      throw new Error("Provider auth removal is not supported by this client.");
     };
 
     try {
       await removeProviderAuth();
-      try {
-        await c.global.dispose();
-      } catch {
-        // ignore
+      const updated = await refreshProviders({ dispose: true });
+      if (Array.isArray(updated?.connected) && updated.connected.includes(resolved)) {
+        return `Removed stored credentials for ${resolved}, but the worker still reports it as connected. Clear any remaining API key or OAuth credentials and restart the worker to fully disconnect.`;
       }
-      const updated = unwrap(await c.provider.list());
-      globalSync.set("provider", updated);
       return `Disconnected ${resolved}`;
     } catch (error) {
       const message = describeProviderError(error, "Failed to disconnect provider");
@@ -2438,7 +2561,21 @@ export default function App() {
     }
   }
 
-  async function openProviderAuthModal() {
+  function focusSessionPromptSoon() {
+    if (typeof window === "undefined" || currentView() !== "session") return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new CustomEvent("openwork:focusPrompt"));
+      });
+    });
+  }
+
+  async function openProviderAuthModal(options?: {
+    returnFocusTarget?: PromptFocusReturnTarget;
+    preferredProviderId?: string;
+  }) {
+    setProviderAuthReturnFocusTarget(options?.returnFocusTarget ?? "none");
+    setProviderAuthPreferredProviderId(options?.preferredProviderId?.trim() || null);
     setProviderAuthBusy(true);
     setProviderAuthError(null);
     try {
@@ -2446,6 +2583,8 @@ export default function App() {
       setProviderAuthMethods(methods);
       setProviderAuthModalOpen(true);
     } catch (error) {
+      setProviderAuthPreferredProviderId(null);
+      setProviderAuthReturnFocusTarget("none");
       const message = describeProviderError(error, "Failed to load providers");
       setProviderAuthError(message);
       throw error;
@@ -2454,9 +2593,17 @@ export default function App() {
     }
   }
 
-  function closeProviderAuthModal() {
+  function closeProviderAuthModal(options?: { restorePromptFocus?: boolean }) {
+    const shouldFocusPrompt =
+      options?.restorePromptFocus ??
+      providerAuthReturnFocusTarget() === "composer";
     setProviderAuthModalOpen(false);
     setProviderAuthError(null);
+    setProviderAuthPreferredProviderId(null);
+    setProviderAuthReturnFocusTarget("none");
+    if (shouldFocusPrompt) {
+      focusSessionPromptSoon();
+    }
   }
 
   async function saveSessionExport(sessionID: string) {
@@ -2571,6 +2718,8 @@ export default function App() {
     skillsStatus,
     hubSkills,
     hubSkillsStatus,
+    hubRepo,
+    hubRepos,
     pluginScope,
     setPluginScope,
     pluginConfig,
@@ -2586,6 +2735,9 @@ export default function App() {
     isPluginInstalledByName,
     refreshSkills,
     refreshHubSkills,
+    setHubRepo,
+    addHubRepo,
+    removeHubRepo,
     refreshPlugins,
     addPlugin,
     removePlugin,
@@ -2707,6 +2859,8 @@ export default function App() {
     "session" | "default"
   >("session");
   const [modelPickerQuery, setModelPickerQuery] = createSignal("");
+  const [modelPickerReturnFocusTarget, setModelPickerReturnFocusTarget] =
+    createSignal<PromptFocusReturnTarget>("none");
 
   const [showThinking, setShowThinking] = createSignal(false);
   const [hideTitlebar, setHideTitlebar] = createSignal(false);
@@ -2953,7 +3107,7 @@ export default function App() {
       // Fetch sessions scoped to the workspace directory to avoid loading the
       // full global session list for every workspace.
       const list = unwrap(
-        await c.session.list({ directory: queryDirectory, roots: true, limit: SIDEBAR_SESSION_LIMIT }),
+        await c.session.list({ directory: queryDirectory, roots: false, limit: SIDEBAR_SESSION_LIMIT }),
       );
       wsDebug("sidebar:list", {
         id,
@@ -2974,6 +3128,7 @@ export default function App() {
         id: session.id,
         title: session.title,
         slug: session.slug,
+        parentID: session.parentID,
         time: session.time,
         directory: session.directory,
       }));
@@ -3102,16 +3257,53 @@ export default function App() {
         ? allSessions.filter((session) => normalizeDirectoryPath(session.directory) === activeWorkspaceRoot)
         : allSessions;
       const sorted = sortSessionsByActivity(scopedSessions);
-      setSidebarSessionsByWorkspaceId((prev) => ({
-        ...prev,
-        [wsId]: sorted.map((s) => ({
-          id: s.id,
-          title: s.title,
-          slug: s.slug,
-          time: s.time,
-          directory: s.directory,
-        })),
+      const rootItems: SidebarSessionItem[] = sorted.map((s) => ({
+        id: s.id,
+        title: s.title,
+        slug: s.slug,
+        parentID: s.parentID,
+        time: s.time,
+        directory: s.directory,
       }));
+      setSidebarSessionsByWorkspaceId((prev) => {
+        const current = prev[wsId] ?? [];
+        const hasCurrentChildren = current.some((item) => Boolean(item.parentID?.trim()));
+        const incomingAreRootsOnly = rootItems.every((item) => !item.parentID?.trim());
+        if (!hasCurrentChildren || !incomingAreRootsOnly) {
+          return {
+            ...prev,
+            [wsId]: rootItems,
+          };
+        }
+
+        const byId = new Map(current.map((item) => [item.id, item] as const));
+        for (const item of rootItems) {
+          byId.set(item.id, {
+            ...(byId.get(item.id) ?? {}),
+            ...item,
+          });
+        }
+
+        const rootIDs = new Set(rootItems.map((item) => item.id));
+        const keepChild = (item: SidebarSessionItem, seen = new Set<string>()) => {
+          const parentID = item.parentID?.trim() ?? "";
+          if (!parentID) return false;
+          if (rootIDs.has(parentID)) return true;
+          if (seen.has(parentID)) return false;
+          const parent = byId.get(parentID);
+          if (!parent) return false;
+          seen.add(parentID);
+          return keepChild(parent, seen);
+        };
+
+        return {
+          ...prev,
+          [wsId]: [
+            ...rootItems,
+            ...current.filter((item) => !rootIDs.has(item.id) && keepChild(item)),
+          ],
+        };
+      });
     }
   });
 
@@ -3506,6 +3698,10 @@ export default function App() {
       );
       if (!imported) return;
 
+      showSharedSkillSuccessToast({
+        title: "Skill added",
+        description: `Added '${destination.bundle.name.trim() || "Shared skill"}' to ${describeWorkspaceForToasts(workspace)}.`,
+      });
       setSharedSkillDestinationRequest(null);
       setSharedBundleCreateWorkerRequest(null);
       setSharedBundleNoticeShown(false);
@@ -3752,6 +3948,9 @@ export default function App() {
   const [editRemoteWorkspaceError, setEditRemoteWorkspaceError] = createSignal<string | null>(null);
   const [deepLinkRemoteWorkspaceDefaults, setDeepLinkRemoteWorkspaceDefaults] = createSignal<RemoteWorkspaceDefaults | null>(null);
   const [pendingRemoteConnectDeepLink, setPendingRemoteConnectDeepLink] = createSignal<RemoteWorkspaceDefaults | null>(null);
+  const [autoConnectRemoteWorkspaceOverlayOpen, setAutoConnectRemoteWorkspaceOverlayOpen] = createSignal(false);
+  const [pendingDenAuthDeepLink, setPendingDenAuthDeepLink] = createSignal<DenAuthDeepLink | null>(null);
+  const [processingDenAuthDeepLink, setProcessingDenAuthDeepLink] = createSignal(false);
   const [pendingSharedBundleInvite, setPendingSharedBundleInvite] = createSignal<SharedBundleDeepLink | null>(null);
   const [sharedBundleCreateWorkerRequest, setSharedBundleCreateWorkerRequest] =
     createSignal<SharedBundleCreateWorkerRequest | null>(null);
@@ -3762,10 +3961,37 @@ export default function App() {
   const [sharedBundleImportBusy, setSharedBundleImportBusy] = createSignal(false);
   const [sharedBundleImportError, setSharedBundleImportError] = createSignal<string | null>(null);
   const [sharedBundleNoticeShown, setSharedBundleNoticeShown] = createSignal(false);
+  const [sharedSkillSuccessToast, setSharedSkillSuccessToast] = createSignal<SharedSkillSuccessToast | null>(null);
   const [renameWorkspaceOpen, setRenameWorkspaceOpen] = createSignal(false);
   const [renameWorkspaceId, setRenameWorkspaceId] = createSignal<string | null>(null);
   const [renameWorkspaceName, setRenameWorkspaceName] = createSignal("");
   const [renameWorkspaceBusy, setRenameWorkspaceBusy] = createSignal(false);
+  let sharedSkillSuccessToastTimer: number | null = null;
+
+  const clearSharedSkillSuccessToast = () => {
+    if (sharedSkillSuccessToastTimer) {
+      window.clearTimeout(sharedSkillSuccessToastTimer);
+      sharedSkillSuccessToastTimer = null;
+    }
+    setSharedSkillSuccessToast(null);
+  };
+
+  const showSharedSkillSuccessToast = (toast: SharedSkillSuccessToast) => {
+    if (sharedSkillSuccessToastTimer) {
+      window.clearTimeout(sharedSkillSuccessToastTimer);
+    }
+    setSharedSkillSuccessToast(toast);
+    sharedSkillSuccessToastTimer = window.setTimeout(() => {
+      sharedSkillSuccessToastTimer = null;
+      setSharedSkillSuccessToast(null);
+    }, 4200);
+  };
+
+  onCleanup(() => {
+    if (sharedSkillSuccessToastTimer) {
+      window.clearTimeout(sharedSkillSuccessToastTimer);
+    }
+  });
 
   const createWorkspaceDefaultPreset = createMemo<WorkspacePreset>(() =>
     sharedBundleCreateWorkerRequest()?.defaultPreset ?? "starter"
@@ -3800,12 +4026,60 @@ export default function App() {
       });
   });
 
+  const describeWorkspaceForToasts = (workspace: WorkspaceDisplay | WorkspaceInfo | null) =>
+    workspace?.displayName?.trim() ||
+    workspace?.openworkWorkspaceName?.trim() ||
+    workspace?.name?.trim() ||
+    workspace?.directory?.trim() ||
+    workspace?.path?.trim() ||
+    workspace?.baseUrl?.trim() ||
+    "the selected worker";
+
   const queueRemoteConnectDeepLink = (rawUrl: string): boolean => {
     const parsed = parseRemoteConnectDeepLink(rawUrl);
     if (!parsed) {
       return false;
     }
     setPendingRemoteConnectDeepLink(parsed);
+    return true;
+  };
+
+  const completeRemoteConnectDeepLink = async (pending: RemoteWorkspaceDefaults) => {
+    const input = {
+      openworkHostUrl: pending.openworkHostUrl,
+      openworkToken: pending.openworkToken,
+      directory: pending.directory,
+      displayName: pending.displayName,
+    };
+
+    if (!pending.autoConnect) {
+      setDeepLinkRemoteWorkspaceDefaults(input);
+      workspaceStore.setCreateRemoteWorkspaceOpen(true);
+      return;
+    }
+
+    setError(null);
+    setAutoConnectRemoteWorkspaceOverlayOpen(true);
+    try {
+      const ok = await workspaceStore.createRemoteWorkspaceFlow(input);
+      if (ok) {
+        setDeepLinkRemoteWorkspaceDefaults(null);
+        return;
+      }
+
+      setDeepLinkRemoteWorkspaceDefaults(input);
+      workspaceStore.setCreateRemoteWorkspaceOpen(true);
+    } finally {
+      setAutoConnectRemoteWorkspaceOverlayOpen(false);
+    }
+  };
+
+  const queueDenAuthDeepLink = (rawUrl: string): boolean => {
+    const parsed = parseDenAuthDeepLink(rawUrl);
+    if (!parsed) {
+      return false;
+    }
+    setPendingDenAuthDeepLink(parsed);
     return true;
   };
 
@@ -3824,8 +4098,8 @@ export default function App() {
     return true;
   };
 
-  const openDebugShareLink = async (rawUrl: string): Promise<{ ok: boolean; message: string }> => {
-    const parsed = parseDebugShareLinkInput(rawUrl);
+  const openDebugDeepLink = async (rawUrl: string): Promise<{ ok: boolean; message: string }> => {
+    const parsed = parseDebugDeepLinkInput(rawUrl);
     if (!parsed) {
       return { ok: false, message: "That link is not a recognized OpenWork deep link or share URL." };
     }
@@ -3864,6 +4138,11 @@ export default function App() {
         setSharedBundleImportBusy(false);
       }
     }
+    if (parsed.kind === "auth") {
+      setPendingDenAuthDeepLink(parsed.link);
+      return { ok: true, message: "Queued the Cloud auth deep link for OpenWork." };
+    }
+
     setPendingRemoteConnectDeepLink(parsed.kind === "remote" ? parsed.link : null);
     setTab("scheduled");
     return { ok: true, message: "Queued remote worker link. OpenWork should move into the connect flow." };
@@ -4004,16 +4283,68 @@ export default function App() {
   };
 
   createEffect(() => {
+    const pending = pendingDenAuthDeepLink();
+    if (!pending || booting() || processingDenAuthDeepLink()) {
+      return;
+    }
+
+    setProcessingDenAuthDeepLink(true);
+    setPendingDenAuthDeepLink(null);
+    setView("dashboard");
+    setSettingsTab("den");
+    goToDashboard("settings");
+
+    void createDenClient({ baseUrl: pending.denBaseUrl })
+      .exchangeDesktopHandoff(pending.grant)
+      .then((result) => {
+        if (!result.token) {
+          throw new Error("Desktop sign-in completed, but Den did not return a session token.");
+        }
+
+        writeDenSettings({
+          baseUrl: pending.denBaseUrl,
+          authToken: result.token,
+          activeOrgId: null,
+        });
+
+        window.dispatchEvent(
+          new CustomEvent("openwork-den-session-updated", {
+            detail: {
+              status: "success",
+              email: result.user?.email ?? null,
+            },
+          }),
+        );
+      })
+      .catch((error) => {
+        window.dispatchEvent(
+          new CustomEvent("openwork-den-session-updated", {
+            detail: {
+              status: "error",
+              message: error instanceof Error ? error.message : "Failed to complete OpenWork Den sign-in.",
+            },
+          }),
+        );
+      })
+      .finally(() => {
+        setProcessingDenAuthDeepLink(false);
+      });
+  });
+
+  createEffect(() => {
     const pending = pendingRemoteConnectDeepLink();
     if (!pending || booting()) {
       return;
     }
 
-    setView("dashboard");
-    setTab("scheduled");
-    setDeepLinkRemoteWorkspaceDefaults(pending);
-    workspaceStore.setCreateRemoteWorkspaceOpen(true);
+    if (pending.autoConnect) {
+      setView("session");
+    } else {
+      setView("dashboard");
+      setTab("scheduled");
+    }
     setPendingRemoteConnectDeepLink(null);
+    void completeRemoteConnectDeepLink(pending);
   });
 
   createEffect(() => {
@@ -4683,12 +5014,7 @@ export default function App() {
       ];
     }
 
-    const sortedProviders = allProviders.slice().sort((a, b) => {
-      const aIsOpencode = a.id === "opencode";
-      const bIsOpencode = b.id === "opencode";
-      if (aIsOpencode !== bIsOpencode) return aIsOpencode ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
+    const sortedProviders = allProviders.slice().sort(compareProviders);
 
     const next: ModelOption[] = [];
 
@@ -4734,6 +5060,9 @@ export default function App() {
     next.sort((a, b) => {
       if (a.isConnected !== b.isConnected) return a.isConnected ? -1 : 1;
       if (a.isFree !== b.isFree) return a.isFree ? -1 : 1;
+      const providerRankDiff =
+        providerPriorityRank(a.providerID) - providerPriorityRank(b.providerID);
+      if (providerRankDiff !== 0) return providerRankDiff;
       return a.title.localeCompare(b.title);
     });
 
@@ -4760,23 +5089,39 @@ export default function App() {
     });
   });
 
-  function openSessionModelPicker() {
+  function closeModelPicker(options?: { restorePromptFocus?: boolean }) {
+    const shouldFocusPrompt =
+      options?.restorePromptFocus ??
+      modelPickerReturnFocusTarget() === "composer";
+    setModelPickerOpen(false);
+    setModelPickerReturnFocusTarget("none");
+    if (shouldFocusPrompt) {
+      focusSessionPromptSoon();
+    }
+  }
+
+  function openSessionModelPicker(options?: {
+    returnFocusTarget?: PromptFocusReturnTarget;
+  }) {
     setModelPickerTarget("session");
     setModelPickerQuery("");
+    setModelPickerReturnFocusTarget(options?.returnFocusTarget ?? "composer");
     setModelPickerOpen(true);
   }
 
   function openDefaultModelPicker() {
     setModelPickerTarget("default");
     setModelPickerQuery("");
+    setModelPickerReturnFocusTarget("none");
     setModelPickerOpen(true);
   }
 
   function applyModelSelection(next: ModelRef) {
+    const restorePromptFocus = modelPickerTarget() === "session";
     if (modelPickerTarget() === "default") {
       setDefaultModelExplicit(true);
       setDefaultModel(next);
-      setModelPickerOpen(false);
+      closeModelPicker({ restorePromptFocus: false });
       return;
     }
 
@@ -4785,20 +5130,14 @@ export default function App() {
       setPendingSessionModel(next);
       setDefaultModelExplicit(true);
       setDefaultModel(next);
-      setModelPickerOpen(false);
+      closeModelPicker({ restorePromptFocus });
       return;
     }
 
     setSessionModelOverrideById((current) => ({ ...current, [id]: next }));
     setDefaultModelExplicit(true);
     setDefaultModel(next);
-    setModelPickerOpen(false);
-
-    if (typeof window !== "undefined" && currentView() === "session") {
-      requestAnimationFrame(() => {
-        window.dispatchEvent(new CustomEvent("openwork:focusPrompt"));
-      });
-    }
+    closeModelPicker({ restorePromptFocus });
   }
 
   function openSettingsFromModelPicker() {
@@ -5524,6 +5863,7 @@ export default function App() {
         id: session.id,
         title: session.title,
         slug: session.slug,
+        parentID: session.parentID,
         time: session.time,
         directory: session.directory,
       };
@@ -5777,23 +6117,68 @@ export default function App() {
 
       try {
         const { getCurrent, onOpenUrl } = await import("@tauri-apps/plugin-deep-link");
-        const consumeUrls = (urls: string[] | null | undefined) => {
+        const recentDeepLinkEvents = new Map<string, number>();
+        let lastObservedDeepLinkSignature: string | null = null;
+
+        const consumeUrls = (
+          urls: string[] | null | undefined,
+          source: "event" | "current" = "event",
+        ) => {
           if (!Array.isArray(urls)) {
             return;
           }
-          for (const url of urls) {
-            if (queueRemoteConnectDeepLink(url) || queueSharedBundleDeepLink(url)) {
+
+          const normalized = urls.map((url) => url.trim()).filter(Boolean);
+          if (normalized.length === 0) {
+            return;
+          }
+
+          const signature = normalized.join("\n");
+          if (source === "current" && signature === lastObservedDeepLinkSignature) {
+            return;
+          }
+          lastObservedDeepLinkSignature = signature;
+
+          const now = Date.now();
+          for (const [url, seenAt] of recentDeepLinkEvents) {
+            if (now - seenAt > 1500) {
+              recentDeepLinkEvents.delete(url);
+            }
+          }
+
+          for (const url of normalized) {
+            const seenAt = recentDeepLinkEvents.get(url) ?? 0;
+            if (now - seenAt < 1500) {
+              continue;
+            }
+            recentDeepLinkEvents.set(url, now);
+            if (queueDenAuthDeepLink(url) || queueRemoteConnectDeepLink(url) || queueSharedBundleDeepLink(url)) {
               break;
             }
           }
         };
 
-        consumeUrls(await getCurrent());
+        const syncCurrentDeepLinks = async () => {
+          consumeUrls(await getCurrent(), "current");
+        };
+
+        await syncCurrentDeepLinks();
         const unlisten = await onOpenUrl((urls) => {
-          consumeUrls(urls);
+          consumeUrls(urls, "event");
         });
+        const handleWindowFocus = () => {
+          void syncCurrentDeepLinks().catch(() => undefined);
+        };
+        const handleVisibilityChange = () => {
+          if (document.visibilityState !== "visible") return;
+          void syncCurrentDeepLinks().catch(() => undefined);
+        };
+        window.addEventListener("focus", handleWindowFocus);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
         onCleanup(() => {
           unlisten();
+          window.removeEventListener("focus", handleWindowFocus);
+          document.removeEventListener("visibilitychange", handleVisibilityChange);
         });
       } catch {
         // ignore
@@ -5801,10 +6186,11 @@ export default function App() {
     }
 
     if (!isTauriRuntime()) {
-      const currentUrl = typeof window === "undefined" ? "" : window.location.href;
-      if (currentUrl) {
-        queueRemoteConnectDeepLink(currentUrl);
-        queueSharedBundleDeepLink(currentUrl);
+        const currentUrl = typeof window === "undefined" ? "" : window.location.href;
+        if (currentUrl) {
+        queueDenAuthDeepLink(currentUrl);
+          queueRemoteConnectDeepLink(currentUrl);
+          queueSharedBundleDeepLink(currentUrl);
         const remoteStripped = stripRemoteConnectQuery(currentUrl) ?? currentUrl;
         const bundleStripped = stripSharedBundleQuery(remoteStripped) ?? remoteStripped;
         if (bundleStripped !== currentUrl) {
@@ -6416,6 +6802,7 @@ export default function App() {
       providerAuthModalOpen: providerAuthModalOpen(),
       providerAuthError: providerAuthError(),
       providerAuthMethods: providerAuthMethods(),
+      providerAuthPreferredProviderId: providerAuthPreferredProviderId(),
       openProviderAuthModal,
       disconnectProvider,
       closeProviderAuthModal,
@@ -6475,6 +6862,7 @@ export default function App() {
       recoverWorkspace: workspaceStore.recoverWorkspace,
       openCreateWorkspace: () => workspaceStore.setCreateWorkspaceOpen(true),
       openCreateRemoteWorkspace: () => workspaceStore.setCreateRemoteWorkspaceOpen(true),
+      connectRemoteWorkspace: workspaceStore.createRemoteWorkspaceFlow,
       importWorkspaceConfig: workspaceStore.importWorkspaceConfig,
       importingWorkspaceConfig: workspaceStore.importingWorkspaceConfig(),
       exportWorkspaceConfig: workspaceStore.exportWorkspaceConfig,
@@ -6509,12 +6897,17 @@ export default function App() {
       skillsStatus: skillsStatus(),
       hubSkills: hubSkills(),
       hubSkillsStatus: hubSkillsStatus(),
+      hubRepo: hubRepo(),
+      hubRepos: hubRepos(),
       skillsAccessHint,
       canInstallSkillCreator,
       canUseDesktopTools,
       importLocalSkill,
       installSkillCreator,
       installHubSkill,
+      setHubRepo,
+      addHubRepo,
+      removeHubRepo,
       revealSkillsFolder,
       uninstallSkill,
       readSkill,
@@ -6611,7 +7004,7 @@ export default function App() {
       notionError: notionError(),
       notionBusy: notionBusy(),
       connectNotion,
-      openDebugShareLink,
+      openDebugDeepLink,
       mcpServers: mcpServers(),
       mcpStatus: mcpStatus(),
       mcpLastUpdatedAt: mcpLastUpdatedAt(),
@@ -6729,6 +7122,10 @@ export default function App() {
     openRenameWorkspace,
     selectSession: selectSession,
     messages: visibleMessages(),
+    getSessionById: sessionById,
+    getMessagesBySessionId: messagesBySessionId,
+    ensureSessionLoaded,
+    sessionLoadingById,
     todos: activeTodos(),
     busyLabel: busyLabel(),
     developerMode: developerMode(),
@@ -6766,6 +7163,7 @@ export default function App() {
     providerAuthBusy: providerAuthBusy(),
     providerAuthError: providerAuthError(),
     providerAuthMethods: providerAuthMethods(),
+    providerAuthPreferredProviderId: providerAuthPreferredProviderId(),
     providers: providers(),
     providerConnectedIds: providerConnectedIds(),
     listAgents: listAgents,
@@ -6956,7 +7354,7 @@ export default function App() {
         current={modelPickerCurrent()}
         onSelect={applyModelSelection}
         onOpenSettings={openSettingsFromModelPicker}
-        onClose={() => setModelPickerOpen(false)}
+        onClose={closeModelPicker}
       />
 
       <ResetModal
@@ -7036,6 +7434,12 @@ export default function App() {
           }, request.bundle);
           setSharedBundleCreateWorkerRequest(null);
           if (imported) {
+            if (request.bundle.type === "skill") {
+              showSharedSkillSuccessToast({
+                title: "Skill added",
+                description: `Added '${request.bundle.name.trim() || "Shared skill"}' to ${describeWorkspaceForToasts(workspaceStore.activeWorkspaceDisplay())}.`,
+              });
+            }
             setSharedSkillDestinationRequest(null);
           }
         }}
@@ -7058,6 +7462,12 @@ export default function App() {
                               null,
                             directoryHint: active.directory?.trim() || active.path?.trim() || null,
                           }, request.bundle);
+                          if (request.bundle.type === "skill") {
+                            showSharedSkillSuccessToast({
+                              title: "Skill added",
+                              description: `Added '${request.bundle.name.trim() || "Shared skill"}' to ${describeWorkspaceForToasts(active)}.`,
+                            });
+                          }
                         },
                       }
                     : undefined,
@@ -7154,7 +7564,7 @@ export default function App() {
           if (sharedSkillDestinationBusyId()) return;
           setSharedSkillDestinationRequest(null);
         }}
-        onSelectWorkspace={importSharedSkillIntoWorkspace}
+        onSubmitWorkspace={importSharedSkillIntoWorkspace}
         onCreateWorker={
           isTauriRuntime()
             ? () => {
@@ -7189,6 +7599,51 @@ export default function App() {
           (busyLabel() === "status.creating_workspace" || busyLabel() === "status.connecting")
         }
       />
+
+      <Show when={autoConnectRemoteWorkspaceOverlayOpen()}>
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-gray-1/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div
+            role="status"
+            aria-live="polite"
+            class="w-full max-w-lg overflow-hidden rounded-2xl border border-gray-6 bg-gray-2 shadow-2xl"
+          >
+            <div class="border-b border-gray-6 bg-gray-1 px-6 py-5">
+              <div class="inline-flex items-center rounded-full border border-gray-6 bg-gray-2 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-gray-10">
+                OpenWork Cloud
+              </div>
+              <h3 class="mt-4 text-lg font-semibold text-gray-12">Adding your worker</h3>
+              <p class="mt-1 text-sm text-gray-10">
+                Connecting your OpenWork worker now. This usually takes a moment.
+              </p>
+            </div>
+            <div class="flex items-center gap-4 px-6 py-6">
+              <div class="flex h-12 w-12 items-center justify-center rounded-2xl border border-gray-6 bg-gray-1/50">
+                <div class="h-5 w-5 rounded-full border-2 border-gray-7 border-t-gray-12 animate-spin" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-gray-12">Preparing your session</div>
+                <div class="mt-1 text-xs leading-relaxed text-gray-10">
+                  We are adding the remote worker in the background so you can land directly in the chat view.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Show>
+
+      <div class="pointer-events-none fixed right-4 top-4 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] max-w-full flex-col gap-3 sm:right-6 sm:top-6">
+        <div class="pointer-events-auto">
+          <StatusToast
+            open={Boolean(sharedSkillSuccessToast())}
+            tone="success"
+            title={sharedSkillSuccessToast()?.title ?? "Skill added"}
+            description={sharedSkillSuccessToast()?.description ?? null}
+            dismissLabel="Dismiss"
+            onDismiss={clearSharedSkillSuccessToast}
+          />
+        </div>
+
+      </div>
 
       <RenameWorkspaceModal
         open={renameWorkspaceOpen()}
