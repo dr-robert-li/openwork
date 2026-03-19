@@ -45,15 +45,15 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Knowledge Base & Vector DB
 
-- [ ] **KB-01**: User can upload documents (PDF, Markdown, plain text) to the knowledge base via GUI
-- [ ] **KB-02**: Uploaded documents pass through PII sanitization (regex pattern detection for emails, SSNs, API keys, credit cards, phone numbers) before processing
-- [ ] **KB-03**: Sanitized documents are chunked and embedded using local inference (HuggingFace Transformers, all-MiniLM-L6-v2)
-- [ ] **KB-04**: User can perform semantic search over the knowledge base and receive ranked results
-- [ ] **KB-05**: Agents can instruct the system to push content and data into the knowledge base (with PII sanitization enforced)
-- [ ] **KB-06**: Semantic deduplication prevents near-duplicate content from degrading the knowledge base
-- [ ] **KB-07**: Agent sessions can automatically retrieve relevant knowledge base content at session start
-- [ ] **KB-08**: Per-tenant knowledge base namespace isolation enforced at storage and query layer
-- [ ] **KB-09**: PII sanitization runs on full documents before chunking (not per-chunk) to prevent boundary bypass
+- [x] **KB-01**: User can upload documents (PDF, Markdown, plain text) to the knowledge base via GUI
+- [x] **KB-02**: Uploaded documents pass through PII sanitization (regex pattern detection for emails, SSNs, API keys, credit cards, phone numbers) before processing
+- [x] **KB-03**: Sanitized documents are chunked and embedded using local inference (HuggingFace Transformers, all-MiniLM-L6-v2)
+- [x] **KB-04**: User can perform semantic search over the knowledge base and receive ranked results
+- [x] **KB-05**: Agents can instruct the system to push content and data into the knowledge base (with PII sanitization enforced)
+- [x] **KB-06**: Semantic deduplication prevents near-duplicate content from degrading the knowledge base
+- [x] **KB-07**: Agent sessions can automatically retrieve relevant knowledge base content at session start
+- [x] **KB-08**: Per-tenant knowledge base namespace isolation enforced at storage and query layer
+- [x] **KB-09**: PII sanitization runs on full documents before chunking (not per-chunk) to prevent boundary bypass
 
 ### Platform & UI
 
@@ -129,15 +129,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | API-05 | Phase 4 | Pending |
 | API-06 | Phase 4 | Pending |
 | API-07 | Phase 4 | Pending |
-| KB-01 | Phase 3 | Pending |
-| KB-02 | Phase 3 | Pending |
-| KB-03 | Phase 3 | Pending |
-| KB-04 | Phase 3 | Pending |
-| KB-05 | Phase 3 | Pending |
-| KB-06 | Phase 3 | Pending |
-| KB-07 | Phase 3 | Pending |
-| KB-08 | Phase 3 | Pending |
-| KB-09 | Phase 3 | Pending |
+| KB-01 | Phase 3 | Complete |
+| KB-02 | Phase 3 | Complete |
+| KB-03 | Phase 3 | Complete |
+| KB-04 | Phase 3 | Complete |
+| KB-05 | Phase 3 | Complete |
+| KB-06 | Phase 3 | Complete |
+| KB-07 | Phase 3 | Complete |
+| KB-08 | Phase 3 | Complete |
+| KB-09 | Phase 3 | Complete |
 | PLAT-01 | Phase 4 | Pending |
 | PLAT-02 | Phase 1 | Complete |
 | PLAT-03 | Phase 1 | Complete |

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 3 context gathered
-last_updated: "2026-03-19T05:13:51.231Z"
+stopped_at: Completed 03-knowledge-base-01-PLAN.md
+last_updated: "2026-03-19T06:05:46.340Z"
 last_activity: "2026-03-18 — Plan 01-01 complete: SecretsService backend with AES-256-GCM, rotation, GCP adapter, resolveSecretRefs"
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 8
+  completed_plans: 7
   percent: 33
 ---
 
@@ -56,6 +56,7 @@ Progress: [███░░░░░░░] 33%
 | Phase 01-secrets-vault P04 | 2 | 1 tasks | 2 files |
 | Phase 02-mcp-discovery P01 | 5min | 2 tasks | 7 files |
 | Phase 02-mcp-discovery P02 | 15 | 3 tasks | 8 files |
+| Phase 03-knowledge-base P01 | 13 | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -85,6 +86,9 @@ Recent decisions affecting current work:
 - [Phase 02-mcp-discovery]: Card click opens install modal as trust gate — user sees full untruncated tool descriptions before install (CVE-2025-6514 anti-poisoning)
 - [Phase 02-mcp-discovery]: listToolsForServer lazy-loads tool metadata on modal open via MCP SDK — avoids blocking card grid render
 - [Phase 02-mcp-discovery]: User upload = immediate install via addMcp() — pre-install catalog persistence deferred as plan permitted
+- [Phase 03-knowledge-base]: LanceDB confirmed working under Bun 1.2 (macOS arm64) via smoke test — no Node subprocess fallback needed
+- [Phase 03-knowledge-base]: KB pipeline order enforced: sanitize FULL doc (KB-09) -> chunk -> embed — never per-chunk sanitization
+- [Phase 03-knowledge-base]: Table-per-workspace LanceDB naming: kb_chunks_{workspaceId} for KB-08 tenant isolation
 
 ### Pending Todos
 
@@ -97,6 +101,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-19T05:13:51.228Z
-Stopped at: Phase 3 context gathered
-Resume file: .planning/phases/03-knowledge-base/03-CONTEXT.md
+Last session: 2026-03-19T06:05:46.337Z
+Stopped at: Completed 03-knowledge-base-01-PLAN.md
+Resume file: None
