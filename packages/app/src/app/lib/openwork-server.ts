@@ -1925,6 +1925,103 @@ export function createOpenworkServerClient(options: { baseUrl: string; token?: s
         { token, hostToken },
       );
     },
+
+    // ============================================================
+    // Knowledge Base API client functions
+    // ============================================================
+
+    listKbDocuments: (workspaceId: string) =>
+      requestJson<{ documents: import("../types").KbDocument[] }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb`,
+        { token, hostToken },
+      ),
+
+    uploadKbDocument: async (workspaceId: string, file: File) => {
+      const id = workspaceId.trim();
+      if (!id) throw new Error("workspaceId is required");
+      if (!file) throw new Error("file is required");
+      const form = new FormData();
+      form.append("file", file);
+
+      const result = await requestMultipartRaw(baseUrl, `/workspace/${encodeURIComponent(id)}/kb/upload`, {
+        token,
+        hostToken,
+        method: "POST",
+        body: form,
+        timeoutMs: 120_000,
+      });
+
+      if (!result.ok) {
+        let message = result.text.trim();
+        try {
+          const json = message ? JSON.parse(message) : null;
+          if (json && typeof json.message === "string") message = json.message;
+        } catch {
+          // ignore
+        }
+        throw new OpenworkServerError(result.status, "request_failed", message || "KB upload failed");
+      }
+
+      const parsed = result.text.trim() ? JSON.parse(result.text.trim()) : null;
+      return parsed as { document: import("../types").KbDocument };
+    },
+
+    uploadKbText: (workspaceId: string, data: { title: string; content: string; contentType?: string }) =>
+      requestJson<{ document: import("../types").KbDocument }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/upload`,
+        { token, hostToken, method: "POST", body: data, timeoutMs: 120_000 },
+      ),
+
+    fetchKbUrl: (workspaceId: string, data: { url: string; title?: string }) =>
+      requestJson<{ document: import("../types").KbDocument }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/upload`,
+        { token, hostToken, method: "POST", body: data, timeoutMs: 120_000 },
+      ),
+
+    getKbDocument: (workspaceId: string, docId: string) =>
+      requestJson<{ document: import("../types").KbDocument }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/${encodeURIComponent(docId)}`,
+        { token, hostToken },
+      ),
+
+    deleteKbDocument: (workspaceId: string, docId: string) =>
+      requestJson<{ ok: boolean }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/${encodeURIComponent(docId)}`,
+        { token, hostToken, method: "DELETE" },
+      ),
+
+    reindexKbDocument: (workspaceId: string, docId: string) =>
+      requestJson<{ document: import("../types").KbDocument }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/${encodeURIComponent(docId)}/reindex`,
+        { token, hostToken, method: "POST" },
+      ),
+
+    listKbChunks: (workspaceId: string, docId: string) =>
+      requestJson<{ chunks: import("../types").KbChunk[] }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/${encodeURIComponent(docId)}/chunks`,
+        { token, hostToken },
+      ),
+
+    searchKb: (workspaceId: string, params: { query: string; limit?: number; filter?: Record<string, unknown> }) =>
+      requestJson<{ results: import("../types").KbSearchResult[] }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/search`,
+        { token, hostToken, method: "POST", body: params },
+      ),
+
+    retrieveKbContext: (workspaceId: string, params: { query: string; limit?: number }) =>
+      requestJson<{ results: import("../types").KbSearchResult[] }>(
+        baseUrl,
+        `/workspace/${encodeURIComponent(workspaceId)}/kb/retrieve`,
+        { token, hostToken, method: "POST", body: params },
+      ),
   };
 }
 
