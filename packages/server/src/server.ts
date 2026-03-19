@@ -4063,30 +4063,79 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
     const kbSvc = getKbService(workspace.id);
     const kbIngest = getKbIngestService(workspace.id);
 
-    const formData = await ctx.request.formData();
+    const contentType = ctx.request.headers.get("content-type") ?? "";
     const results: unknown[] = [];
 
-    for (const [, value] of formData.entries()) {
-      if (!(value instanceof File)) continue;
-      const file = value as File;
-      const buffer = new Uint8Array(await file.arrayBuffer());
-      const mimeType = file.type || "application/octet-stream";
-      const placeholderHash = `upload-${Date.now()}-${Math.random()}`;
+    if (contentType.includes("application/json")) {
+      // JSON body branch: paste text or URL fetch
+      const body = await readJsonBody(ctx.request);
 
-      const doc = await kbSvc.createDocument({
-        name: file.name,
-        mimeType,
-        sourceType: "user-upload",
-        sizeBytes: buffer.byteLength,
-        contentHash: placeholderHash,
-      });
+      if (typeof body.content === "string") {
+        // Paste text upload
+        const title = typeof body.title === "string" ? body.title : "Pasted text";
+        const mimeType = typeof body.contentType === "string" ? body.contentType : "text/plain";
+        const content = body.content;
+        const doc = await kbIngest.ingestText(workspace.id, content, {
+          name: title,
+          mimeType,
+          sourceType: "paste",
+        });
+        await kbSvc.saveRawContent(doc.id, content);
+        results.push(doc);
+      } else if (typeof body.url === "string") {
+        // URL fetch upload
+        const url = body.url;
+        const title = typeof body.title === "string" ? body.title : url;
+        let fetchedText: string;
+        try {
+          const fetchResp = await fetch(url, { signal: AbortSignal.timeout(30000) });
+          fetchedText = await fetchResp.text();
+        } catch (err) {
+          throw new ApiError(
+            422,
+            "url_fetch_failed",
+            `Failed to fetch URL: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+        const doc = await kbIngest.ingestText(workspace.id, fetchedText, {
+          name: title,
+          mimeType: "text/plain",
+          sourceType: "url-fetch",
+        });
+        await kbSvc.saveRawContent(doc.id, fetchedText);
+        results.push(doc);
+      } else {
+        throw new ApiError(400, "invalid_payload", "JSON body must have 'content' (paste) or 'url' (url-fetch) field");
+      }
+    } else {
+      // FormData branch: file upload
+      const formData = await ctx.request.formData();
 
-      // Async ingestion — return 202 immediately
-      kbIngest.ingest(workspace.id, doc.id, buffer, mimeType).catch(() => {
-        // Status set to "error" inside ingest on failure
-      });
+      for (const [, value] of formData.entries()) {
+        if (!(value instanceof File)) continue;
+        const file = value as File;
+        const buffer = new Uint8Array(await file.arrayBuffer());
+        const mimeType = file.type || "application/octet-stream";
+        const placeholderHash = `upload-${Date.now()}-${Math.random()}`;
 
-      results.push(doc);
+        const doc = await kbSvc.createDocument({
+          name: file.name,
+          mimeType,
+          sourceType: "user-upload",
+          sizeBytes: buffer.byteLength,
+          contentHash: placeholderHash,
+        });
+
+        // Persist raw content so reindex can re-run the pipeline
+        await kbSvc.saveRawContent(doc.id, buffer);
+
+        // Async ingestion — return 202 immediately
+        kbIngest.ingest(workspace.id, doc.id, buffer, mimeType).catch(() => {
+          // Status set to "error" inside ingest on failure
+        });
+
+        results.push(doc);
+      }
     }
 
     return jsonResponse({ documents: results }, 202);
@@ -4155,8 +4204,17 @@ function createRoutes(config: ServerConfig, approvals: ApprovalService, tokens: 
     // Delete existing chunks and reset status
     await kbVectorStore.deleteByDocId(workspace.id, doc.id);
     await kbSvc.updateDocument(doc.id, { status: "pending", chunkCount: 0 });
-    // Re-ingest using stored contentHash as text placeholder (content re-provided by client in future iteration)
-    // For now, fire-and-forget with no-op since we don't persist raw content
+    // Re-ingest from persisted raw content
+    const rawContent = await kbSvc.getRawContent(doc.id);
+    if (!rawContent) {
+      throw new ApiError(
+        422,
+        "kb_no_raw_content",
+        "Cannot reindex: raw content not available for this document",
+      );
+    }
+    // Fire-and-forget — status updated inside ingest on completion or failure
+    kbIngest.ingest(workspace.id, doc.id, rawContent, doc.mimeType).catch(() => {});
     return jsonResponse({ ok: true }, 202);
   });
 

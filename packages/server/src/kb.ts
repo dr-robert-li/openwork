@@ -63,6 +63,14 @@ function kbFilePath(workspaceId: string): string {
   return join(resolveOpenworkDataDir(), "kb", `${workspaceId}.json`);
 }
 
+function kbDir(workspaceId: string): string {
+  return join(resolveOpenworkDataDir(), "kb", workspaceId);
+}
+
+function rawContentPath(workspaceId: string, docId: string): string {
+  return join(kbDir(workspaceId), "raw", docId);
+}
+
 const CURRENT_SCHEMA_VERSION = 1;
 
 function migrateStore(raw: Partial<KbStoreFile>): KbStoreFile {
@@ -210,5 +218,23 @@ export class KbService {
     this.documents.splice(idx, 1);
     await this.save();
     return true;
+  }
+
+  async saveRawContent(docId: string, content: Uint8Array | string): Promise<void> {
+    const path = rawContentPath(this.workspaceId, docId);
+    await ensureDir(dirname(path));
+    const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
+    await writeFile(path, data);
+  }
+
+  async getRawContent(docId: string): Promise<Uint8Array | null> {
+    const path = rawContentPath(this.workspaceId, docId);
+    if (!(await exists(path))) return null;
+    try {
+      const data = await readFile(path);
+      return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    } catch {
+      return null;
+    }
   }
 }
