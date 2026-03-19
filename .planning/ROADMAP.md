@@ -29,12 +29,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Rotating a secret triggers a connection test that confirms the new credential works before the old one is invalidated
   4. All vault operations (create, read, update, delete, rotate) appear in an append-only audit log showing actor, timestamp, and outcome — never the plaintext value
   5. A collaborator can read and use secrets while a viewer sees no secrets at all — owner/collaborator/viewer scopes are enforced
-**Plans**: 3 plans
+**Plans**: 4 plans
 
 Plans:
 - [ ] 01-01-PLAN.md — SecretsService backend: AES-256-GCM encrypted storage, VaultAdapter interface, LocalVaultAdapter, GcpSecretManagerAdapter, CRUD + rotation + $SECRET resolution, vault audit logging, per-tenant isolation
 - [ ] 01-02-PLAN.md — Vault GUI and API: eight REST endpoints in server.ts, Vault page (SolidJS flat searchable table), masking UI, inline editing, bulk paste, connection test, role enforcement, MCP $SECRET injection wiring, i18n
 - [ ] 01-03-PLAN.md — Rotation experience UI: rotate-secret-modal with mandatory connection test, split-row dual-credential display, configurable overlap window, multi-select bulk rotate
+- [ ] 01-04-PLAN.md — Gap closure: Wire listMcpResolved() into GET /workspace/:id/mcp endpoint so agents receive resolved credentials (VAULT-11)
 
 ### Phase 2: MCP Discovery
 **Goal**: Users can discover, evaluate trust, and install MCP servers from any source in a single unified UI — without editing configuration files
@@ -91,7 +92,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Secrets Vault | 2/3 | In Progress|  |
+| 1. Secrets Vault | 3/4 | In Progress|  |
 | 2. MCP Discovery | 0/2 | Not started | - |
 | 3. Knowledge Base | 0/2 | Not started | - |
 | 4. API Explorer & Agent Autonomy | 0/2 | Not started | - |
