@@ -32,10 +32,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 4 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — SecretsService backend: AES-256-GCM encrypted storage, VaultAdapter interface, LocalVaultAdapter, GcpSecretManagerAdapter, CRUD + rotation + $SECRET resolution, vault audit logging, per-tenant isolation
-- [ ] 01-02-PLAN.md — Vault GUI and API: eight REST endpoints in server.ts, Vault page (SolidJS flat searchable table), masking UI, inline editing, bulk paste, connection test, role enforcement, MCP $SECRET injection wiring, i18n
-- [ ] 01-03-PLAN.md — Rotation experience UI: rotate-secret-modal with mandatory connection test, split-row dual-credential display, configurable overlap window, multi-select bulk rotate
-- [ ] 01-04-PLAN.md — Gap closure: Wire listMcpResolved() into GET /workspace/:id/mcp endpoint so agents receive resolved credentials (VAULT-11)
+- [x] 01-01-PLAN.md — SecretsService backend: AES-256-GCM encrypted storage, VaultAdapter interface, LocalVaultAdapter, GcpSecretManagerAdapter, CRUD + rotation + $SECRET resolution, vault audit logging, per-tenant isolation
+- [x] 01-02-PLAN.md — Vault GUI and API: eight REST endpoints in server.ts, Vault page (SolidJS flat searchable table), masking UI, inline editing, bulk paste, connection test, role enforcement, MCP $SECRET injection wiring, i18n
+- [x] 01-03-PLAN.md — Rotation experience UI: rotate-secret-modal with mandatory connection test, split-row dual-credential display, configurable overlap window, multi-select bulk rotate
+- [x] 01-04-PLAN.md — Gap closure: Wire listMcpResolved() into GET /workspace/:id/mcp endpoint so agents receive resolved credentials (VAULT-11)
 
 ### Phase 2: MCP Discovery
 **Goal**: Users can discover, evaluate trust, and install MCP servers from any source in a single unified UI — without editing configuration files
@@ -46,11 +46,11 @@ Plans:
   2. Every connected MCP server shows a real-time health/status indicator (connected, offline, needs auth, failed)
   3. Visual trust tier badges distinguish curated/verified servers from community/unverified/agent-generated sources — full untruncated tool descriptions are visible before install
   4. The discovery page shows all four source types in one unified view: curated list, public registry, user-uploaded packages, and agent-generated servers
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 02-01: RegistryService — SQLite registry cache with TTL, four-source aggregation (curated, official registry, user-uploaded, agent-generated), health ping, trust tier metadata, rate-limit-safe background refresh
-- [ ] 02-02: MCP Discovery page — search and filter UI, one-click install via existing addMcp(), trust tier badges, full tool description display, health status indicators, user-upload flow, pre-installed server expansion
+- [ ] 02-01-PLAN.md — RegistrySource backend: DiscoverySource abstraction with four source types (curated, registry, user-uploaded, agent-generated), registry API proxy with TTL caching, GET /mcp/discover endpoint, expanded curated list, shared McpDiscoveryEntry types
+- [ ] 02-02-PLAN.md — MCP Discovery page: card grid layout with search and source filter, trust tier shield badges, preview/install modal with full tool descriptions and CVE-2025-6514 warning banner, one-click install with vault secret auto-wiring, user upload wizard, health status indicators, uninstall flow
 
 ### Phase 3: Knowledge Base
 **Goal**: Users can upload documents and agents can push content into a searchable knowledge base — with PII sanitized before any data is embedded
@@ -87,7 +87,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 (Phase 3 has no dependency on Phase 2 and may execute in parallel with Phase 2 if capacity allows)
 
 | Phase | Plans Complete | Status | Completed |
