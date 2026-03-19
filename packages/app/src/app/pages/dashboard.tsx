@@ -47,6 +47,7 @@ import ExtensionsView from "./extensions";
 import McpDiscoveryPage from "./mcp-discovery";
 import ScheduledTasksView from "./scheduled";
 import VaultPage from "./vault";
+import KnowledgeBasePage from "./knowledge-base";
 import ConfigView from "./config";
 import SettingsView from "./settings";
 import SkillsView from "./skills";
@@ -56,6 +57,7 @@ import ProviderAuthModal, { type ProviderOAuthStartResult } from "../components/
 import ShareWorkspaceModal from "../components/share-workspace-modal";
 import WorkspaceSessionList from "../components/session/workspace-session-list";
 import {
+  BookOpen,
   Box,
   ChevronLeft,
   ChevronRight,
@@ -359,6 +361,8 @@ export default function DashboardView(props: DashboardViewProps) {
         return "Settings";
       case "vault":
         return "Secrets Vault";
+      case "kb":
+        return "Knowledge Base";
       default:
         return "Automations";
     }
@@ -1440,6 +1444,26 @@ export default function DashboardView(props: DashboardViewProps) {
                 />
               </Show>
             </Match>
+
+            <Match when={props.tab === "kb"}>
+              <Show
+                when={props.openworkServerClient && props.openworkServerWorkspaceId && props.vaultUserScope && props.vaultUserScope !== "viewer"}
+                fallback={
+                  <div class="flex items-center justify-center py-16 text-sm text-gray-10">
+                    {props.vaultUserScope === "viewer"
+                      ? t("kb.errors.forbidden", props.language)
+                      : "Connect to an OpenWork server to use the Knowledge Base."}
+                  </div>
+                }
+              >
+                <KnowledgeBasePage
+                  openworkServerClient={props.openworkServerClient!}
+                  openworkServerWorkspaceId={props.openworkServerWorkspaceId!}
+                  userScope={props.vaultUserScope ?? "viewer"}
+                  language={props.language}
+                />
+              </Show>
+            </Match>
           </Switch>
         </div>
 
@@ -1626,6 +1650,9 @@ export default function DashboardView(props: DashboardViewProps) {
                 </span>
               </Show>
             </div>
+          </Show>
+          <Show when={props.vaultUserScope && props.vaultUserScope !== "viewer"}>
+            {navItem("kb", "Knowledge Base", <BookOpen size={18} />)}
           </Show>
           <Show when={props.developerMode}>{navItem("config", "Advanced", <SlidersHorizontal size={18} />)}</Show>
         </div>

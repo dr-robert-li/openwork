@@ -1675,7 +1675,40 @@ export default function App() {
 
       const model = selectedSessionModel();
       const agent = selectedSessionAgent();
-      const parts = buildPromptParts(resolvedDraft);
+      let parts = buildPromptParts(resolvedDraft);
+
+      // KB-07: Session-start auto-retrieval — inject relevant KB context as invisible
+      // context prefix when this is the first message in a new session.
+      const isNewSession = visible.length === 0;
+      const owClient = openworkServerClient();
+      const owWorkspaceId = openworkServerWorkspaceId();
+      if (isNewSession && owClient && owWorkspaceId && !compactCommand) {
+        try {
+          const kbResult = await owClient.retrieveKbContext(owWorkspaceId, {
+            query: content,
+            limit: 5,
+          });
+          const kbResults = kbResult?.results ?? [];
+          if (kbResults.length > 0) {
+            const contextBlock = [
+              "[Relevant context from your knowledge base]",
+              ...kbResults.map((r, i) => `[KB Context ${i + 1}]: ${r.text}`),
+              "",
+            ].join("\n");
+            // Prepend KB context to the first text part (invisible system-level injection)
+            parts = parts.map((part, idx) => {
+              if (idx === 0 && part && typeof (part as { type?: string }).type === "string" && (part as { type?: string }).type === "text") {
+                const tp = part as TextPartInput;
+                return { ...tp, text: `${contextBlock}\n${tp.text}` } as TextPartInput;
+              }
+              return part;
+            });
+          }
+        } catch {
+          // KB retrieval failure never blocks session start (safeAsync fallback)
+        }
+      }
+
       const selectedVariant = modelVariant() ?? undefined;
       const reasoningEffort = resolveCodexReasoningEffort(model.modelID, selectedVariant ?? null);
       const requestVariant = reasoningEffort ? undefined : selectedVariant;
